@@ -863,7 +863,8 @@ public sealed class OptimizerHardeningTests
         var settings = new WriterSettings(false, 200, "1.7", CompressionLevel.Optimal);
 
         Assert.ThrowsExactly<OperationCanceledException>(() => PdfDocumentWriter.Write(objects, trailer, map, settings, Cancelled()));
-        Assert.ThrowsExactly<OperationCanceledException>(() => LinearizedWriter.Write(objects, trailer, map, settings, Cancelled()));
+        Assert.ThrowsExactly<OperationCanceledException>(() => LinearizedWriter.Write(objects, trailer, map, settings, "1.7", Cancelled()));
+        Assert.ThrowsExactly<OperationCanceledException>(() => LinearizedWriter.Write(objects, trailer, map, settings with { UseObjectStreams = true }, "1.7", Cancelled()));
         Assert.IsGreaterThan(0, PdfDocumentWriter.Write(objects, trailer, map, settings).Length);
     }
 
