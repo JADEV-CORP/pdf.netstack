@@ -697,11 +697,16 @@ public sealed class OptimizerHardeningTests
         Assert.AreEqual(PdfLimitKind.Timeout, e.Limit);
     }
 
-    /// <summary>A one page file whose catalog also holds <paramref name="size"/> zeros in one Flate stream.</summary>
+    /// <summary>
+    /// A one page file whose catalog also holds <paramref name="size"/> zeros in one Flate stream,
+    /// hex encoded on top. The rewrite drops the hex layer, so the proof cannot take the stream as
+    /// carried over and decodes both sides.
+    /// </summary>
     private static byte[] ZerosPdf(int size)
     {
         PdfBuilder b = PdfBuilder.Simple("x");
-        int zeros = b.AddStream("/Filter/FlateDecode", PdfBuilder.Deflate(new byte[size]));
+        string hex = Compat.ToHex(PdfBuilder.Deflate(new byte[size])) + ">";
+        int zeros = b.AddStream("/Filter[/ASCIIHexDecode/FlateDecode]", System.Text.Encoding.ASCII.GetBytes(hex));
         b.Set(1, $"<</Type/Catalog/Pages 2 0 R/Zeros {zeros} 0 R>>");
         return b.Build();
     }
