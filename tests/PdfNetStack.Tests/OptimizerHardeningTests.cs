@@ -759,14 +759,18 @@ public sealed class OptimizerHardeningTests
     }
 
     [TestMethod]
-    public void ResamplingProofSpendsTheImagePixelBudget()
+    public void ResamplingSpendsTheImagePixelBudget()
     {
         // Downsampling decodes the 320 by 240 photograph (76,800 pixels) and its 89 by 67 JPEG
-        // (5,963); the proof decodes both again, which the budget leaves no room for.
+        // (5,963). The proof does not decode them again: the rewrite carries the check it made
+        // (ImageProof), so 120,000 pixels are enough. What the proof's own decodes cost when it does
+        // run is covered by ResamplingProofChargesBothDecodes.
         byte[] input = PhotoPdf();
 
-        (_, PdfOptimizationResult result) = PdfOptimizer.Optimize(input, Downsampling(new PdfLimits { MaxTotalImagePixels = 120_000 }));
+        (_, PdfOptimizationResult enough) = PdfOptimizer.Optimize(input, Downsampling(new PdfLimits { MaxTotalImagePixels = 120_000 }));
+        (_, PdfOptimizationResult result) = PdfOptimizer.Optimize(input, Downsampling(new PdfLimits { MaxTotalImagePixels = 80_000 }));
 
+        Assert.AreEqual(OptimizationDisposition.Optimized, enough.Disposition, enough.Reason);
         Assert.AreEqual(OptimizationDisposition.LimitExceeded, result.Disposition, result.Reason);
         Assert.AreEqual(PdfLimitKind.TotalImagePixels, result.Diagnostics.Single().Limit);
     }
@@ -832,7 +836,7 @@ public sealed class OptimizerHardeningTests
         var budget = new ResourceBudget(new PdfLimits { MaxTotalDecodedBytes = 20_000 }, 0, new PdfDiagnostics());
         PdfFile file = PdfFile.Open(PredictedImagePdf(64), 64 << 20, budget);
         ObjectGraph graph = ObjectGraph.Collect(file, false, false, CancellationToken.None);
-        StreamRecompressor.Work work = StreamRecompressor.Prepare(file, graph, RecompressionScope.All, CompressionLevel.Optimal, false, true, false, null, null, 64 << 20, CancellationToken.None);
+        StreamRecompressor.Work work = StreamRecompressor.Prepare(file, graph, RecompressionScope.All, CompressionLevel.Optimal, false, true, false, false, null, null, 64 << 20, CancellationToken.None);
         int image = work.IndexOf(10);
 
         PdfLimitExceededException exceeded = Assert.ThrowsExactly<PdfLimitExceededException>(() => work.Execute(image, false, CancellationToken.None));
@@ -981,7 +985,7 @@ public sealed class OptimizerHardeningTests
     {
         PdfFile file = PdfFile.Open(PredictedImagePdf(64), 64 << 10);
         ObjectGraph graph = ObjectGraph.Collect(file, false, false, CancellationToken.None);
-        StreamRecompressor.Work work = StreamRecompressor.Prepare(file, graph, RecompressionScope.All, CompressionLevel.Optimal, false, true, false, null, null, 64 << 10, CancellationToken.None);
+        StreamRecompressor.Work work = StreamRecompressor.Prepare(file, graph, RecompressionScope.All, CompressionLevel.Optimal, false, true, false, false, null, null, 64 << 10, CancellationToken.None);
         return (work, work.IndexOf(10));
     }
 
@@ -1015,7 +1019,7 @@ public sealed class OptimizerHardeningTests
         b.Set(1, $"<</Type/Catalog/Pages 2 0 R/Zeros {zeros} 0 R>>");
         PdfFile file = PdfFile.Open(b.Build(), decodeLimit);
         ObjectGraph graph = ObjectGraph.Collect(file, false, false, CancellationToken.None);
-        StreamRecompressor.Work work = StreamRecompressor.Prepare(file, graph, RecompressionScope.All, CompressionLevel.Fastest, false, true, false, null, null, decodeLimit, CancellationToken.None);
+        StreamRecompressor.Work work = StreamRecompressor.Prepare(file, graph, RecompressionScope.All, CompressionLevel.Fastest, false, true, false, false, null, null, decodeLimit, CancellationToken.None);
         return (work, work.IndexOf(zeros));
     }
 
@@ -1059,7 +1063,7 @@ public sealed class OptimizerHardeningTests
         b.Set(1, $"<</Type/Catalog/Pages 2 0 R/Raw {raw} 0 R>>");
         PdfFile file = PdfFile.Open(b.Build(), decodeLimit);
         StreamRecompressor.Work work = StreamRecompressor.Prepare(file, ObjectGraph.Collect(file, false, false, CancellationToken.None), RecompressionScope.All,
-            CompressionLevel.Fastest, false, true, false, null, null, decodeLimit, CancellationToken.None);
+            CompressionLevel.Fastest, false, true, false, false, null, null, decodeLimit, CancellationToken.None);
         int stream = work.IndexOf(raw);
         StreamRecompressor.MemoryGate.Share held = work.Gate.Enter((2 * decodeLimit) - (1 << 20), CancellationToken.None);
         try
@@ -1092,7 +1096,7 @@ public sealed class OptimizerHardeningTests
         b.Set(1, $"<</Type/Catalog/Pages 2 0 R/Image {image} 0 R>>");
         PdfFile file = PdfFile.Open(b.Build(), decodeLimit);
         StreamRecompressor.Work work = StreamRecompressor.Prepare(file, ObjectGraph.Collect(file, false, false, CancellationToken.None), RecompressionScope.All,
-            CompressionLevel.Fastest, false, true, false, new JpegSettings(null), null, decodeLimit, CancellationToken.None);
+            CompressionLevel.Fastest, false, true, false, false, new JpegSettings(null), null, decodeLimit, CancellationToken.None);
         int stream = work.IndexOf(image);
         StreamRecompressor.MemoryGate.Share held = work.Gate.Enter((2 * decodeLimit) - (2 << 20), CancellationToken.None);
         try
@@ -1122,7 +1126,7 @@ public sealed class OptimizerHardeningTests
         var settings = new ImageSettings(null, ConvertToJpeg: true, Quality: 80, MinSsim: null, Progressive: false);
 
         long before = GC.GetAllocatedBytesForCurrentThread();
-        List<LossyCandidate> candidates = LossyImages.Candidates(data, plan, settings, new Flate(CompressionLevel.Fastest, false), false, 64 << 20, null, out _);
+        List<LossyCandidate> candidates = LossyImages.Candidates(data, plan, settings, new Flate(CompressionLevel.Fastest, false), false, 64 << 20, int.MaxValue, null, out _);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.IsEmpty(candidates);
