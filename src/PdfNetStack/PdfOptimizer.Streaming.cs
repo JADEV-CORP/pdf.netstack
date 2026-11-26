@@ -153,7 +153,6 @@ public static partial class PdfOptimizer
                     if (tooLong)
                     {
                         long length = await PassThroughAsync(spool, input, output, time).ConfigureAwait(false);
-                        await output.FlushAsync(ct).ConfigureAwait(false);
                         return OverLimit(length, options, ct);
                     }
                 }

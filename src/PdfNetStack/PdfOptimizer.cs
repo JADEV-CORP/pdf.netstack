@@ -147,7 +147,9 @@ public static partial class PdfOptimizer
     /// <exception cref="PdfLimitExceededException">
     /// Time ran out (<see cref="PdfLimits.Timeout"/>) while the input was being read or passed on.
     /// The input cannot then be written unchanged: <paramref name="output"/> holds nothing, or the
-    /// part of an input over the limits that was passed on.
+    /// part of an input over the limits that was passed on. A read of <paramref name="input"/> or a
+    /// write to <paramref name="output"/> that ignores the token is not waited for: such a write
+    /// may still complete after the call has ended, with the bytes it was given, and nothing follows it.
     /// </exception>
     public static async Task<PdfOptimizationResult> OptimizeAsync(
         Stream input,
@@ -217,30 +219,36 @@ public static partial class PdfOptimizer
 #pragma warning disable CA1835 // Array overloads keep one code path for .NET Standard 2.0.
     /// <summary>
     /// Writes what was taken in so far, if anything, then the rest of <paramref name="input"/>, to
-    /// <paramref name="output"/>; returns the input's length. An input that never ends is passed
-    /// on until the time limit, if there is one.
+    /// <paramref name="output"/>, and flushes it; returns the input's length. An input that never
+    /// ends, or an output that stops taking data, is passed on until the time limit, if there is one.
     /// </summary>
     /// <exception cref="PdfLimitExceededException">The time limit passed first.</exception>
     private static async Task<long> PassThroughAsync(Stream? taken, Stream input, Stream output, TimeLimit time)
     {
         CancellationToken ct = time.Token;
+        byte[] chunk = new byte[OutputStreams.CopyBufferSize];
         long total = 0;
+        int read;
         try
         {
+            // What was taken in is in memory or a local file: only the caller's streams can stall.
             if (taken is not null)
             {
-                total = taken.Length;
                 taken.Position = 0;
-                await taken.CopyToAsync(output, OutputStreams.CopyBufferSize, ct).ConfigureAwait(false);
+                while ((read = await taken.ReadAsync(chunk, 0, chunk.Length, ct).ConfigureAwait(false)) > 0)
+                {
+                    await WriteWithinAsync(output, chunk, read, ct).ConfigureAwait(false);
+                    total += read;
+                }
             }
 
-            byte[] chunk = new byte[OutputStreams.CopyBufferSize];
-            int read;
             while ((read = await ReadWithinAsync(input, chunk, 0, chunk.Length, ct).ConfigureAwait(false)) > 0)
             {
-                await output.WriteAsync(chunk, 0, read, ct).ConfigureAwait(false);
+                await WriteWithinAsync(output, chunk, read, ct).ConfigureAwait(false);
                 total += read;
             }
+
+            await WithinAsync(output.FlushAsync(ct), ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (time.TimedOut)
         {
@@ -288,20 +296,43 @@ public static partial class PdfOptimizer
         // Checked first, so a stream that always has data still stops.
         ct.ThrowIfCancellationRequested();
         Task<int> read = input.ReadAsync(buffer, offset, count, ct);
-        if (read.IsCompleted || !ct.CanBeCanceled) return await read.ConfigureAwait(false);
+        await WithinAsync(read, ct).ConfigureAwait(false);
+        return await read.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A write to the caller's output that ends when <paramref name="ct"/> is cancelled, also on a
+    /// stream that ignores the token. A write left waiting may still complete later, with the bytes
+    /// it was given; nothing is written after it, as the call has ended.
+    /// </summary>
+    private static Task WriteWithinAsync(Stream output, byte[] buffer, int count, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return WithinAsync(output.WriteAsync(buffer, 0, count, ct), ct);
+    }
+#pragma warning restore CA1835
+
+    /// <summary>Waits for <paramref name="task"/> until <paramref name="ct"/> is cancelled, and no longer.</summary>
+    private static async Task WithinAsync(Task task, CancellationToken ct)
+    {
+        if (task.IsCompleted || !ct.CanBeCanceled)
+        {
+            await task.ConfigureAwait(false);
+            return;
+        }
+
 #if NET8_0_OR_GREATER
-        return await read.WaitAsync(ct).ConfigureAwait(false);
+        await task.WaitAsync(ct).ConfigureAwait(false);
 #else
         var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using (ct.Register(static state => ((TaskCompletionSource<bool>)state!).TrySetResult(true), cancelled))
         {
-            if (await Task.WhenAny(read, cancelled.Task).ConfigureAwait(false) != read) ct.ThrowIfCancellationRequested();
+            if (await Task.WhenAny(task, cancelled.Task).ConfigureAwait(false) != task) ct.ThrowIfCancellationRequested();
         }
 
-        return await read.ConfigureAwait(false);
+        await task.ConfigureAwait(false);
 #endif
     }
-#pragma warning restore CA1835
 
     /// <summary>The exception for time running out before the input was read or passed on.</summary>
     private static PdfLimitExceededException InputTimedOut() =>
@@ -419,7 +450,6 @@ public static partial class PdfOptimizer
             using (var copy = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous))
             {
                 length = await PassThroughAsync(taken, input, copy, time).ConfigureAwait(false);
-                await copy.FlushAsync(ct).ConfigureAwait(false);
             }
 
             Compat.MoveOverwrite(temp, destination);
