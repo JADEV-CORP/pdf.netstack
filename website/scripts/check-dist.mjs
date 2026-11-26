@@ -30,8 +30,19 @@ function* htmlFiles(dir) {
 }
 
 const attr = (html, re) => re.exec(html)?.[1];
-const decode = (s) =>
-  s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+// One pass, so an escaped entity such as &amp;lt; stays the text &lt;.
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+const decode = (s) => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ENTITIES[name]);
+
+/** The HTML without the given elements, removed until none is left, whatever the case or spacing of their tags. */
+function without(html, tag) {
+  const element = new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}\\s*>`, 'gi');
+  for (let previous = ''; previous !== html; ) {
+    previous = html;
+    html = html.replace(element, '');
+  }
+  return html;
+}
 
 /** Maps a site path such as /_astro/x.js to its file in dist. */
 const fileOf = (url) => join(dist, decodeURI(url.slice(base.length)).replace(/^\//, ''));
@@ -74,7 +85,7 @@ for (const file of htmlFiles(dist)) {
     }
   }
 
-  if (/[–—]/.test(html.replace(/<pre[\s\S]*?<\/pre>/g, '').replace(/<script[\s\S]*?<\/script>/g, ''))) {
+  if (/[\u2013\u2014]/.test(without(without(html, 'pre'), 'script'))) {
     problem(label, 'em or en dash in the page text');
   }
 }
@@ -91,7 +102,7 @@ for (const id of BUDGET_PAGES) {
   const html = readFileSync(file, 'utf8');
   const gz = (buffer) => gzipSync(buffer, { level: 9 }).length;
   let total = gz(Buffer.from(html));
-  let script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+  let script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)]
     .filter((m) => !/application\/ld\+json/.test(m[0]))
     .reduce((sum, m) => sum + gz(Buffer.from(m[1])), 0);
   const assets = new Set([
