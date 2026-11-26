@@ -390,14 +390,4 @@ internal static class Compat
         else File.Move(source, destination);
 #endif
     }
-
-    public static Task<byte[]> ReadAllBytesAsync(string path, CancellationToken ct)
-    {
-#if NET8_0_OR_GREATER
-        return File.ReadAllBytesAsync(path, ct);
-#else
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(File.ReadAllBytes(path));
-#endif
-    }
 }
