@@ -246,7 +246,7 @@ internal static class StreamRecompressor
             for (long admitted = Admitted(plan); ; admitted = Larger(admitted))
             {
                 // Its decoded data and two working copies, or what the lossy pass holds for an image.
-                long weight = _gate.Enter(plan.Image is { } image ? Math.Max(LossyImages.Footprint(image), 3 * admitted) : 3 * admitted, ct);
+                MemoryGate.Share weight = _gate.Enter(plan.Image is { } image ? Math.Max(LossyImages.Footprint(image), 3 * admitted) : 3 * admitted, ct);
                 try
                 {
                     result = Recompress(Streams[i], plan, _flate, _imagePredictors, admitted, _decodeLimit, Budget,
@@ -344,7 +344,7 @@ internal static class StreamRecompressor
             for (long admitted = Admitted(plan); ; admitted = Larger(admitted))
             {
                 // Only the decoded data is held, a third of what the whole recompression takes.
-                long weight = _gate.Enter(admitted, ct);
+                MemoryGate.Share weight = _gate.Enter(admitted, ct);
                 try
                 {
                     DecodedStream decoded;
@@ -433,50 +433,67 @@ internal static class StreamRecompressor
     /// <summary>
     /// A budget of bytes shared by the workers of one run, inside a budget shared by every run in
     /// the process. A worker waits until its share fits beside the others in both; a share larger
-    /// than a whole budget is cut to it, so it runs, alone. Both are taken and given back under one
-    /// lock, so a worker never holds one while it waits for the other.
+    /// than a whole budget is cut to it, so it runs, alone. Each budget is charged with the whole
+    /// request, cut to that budget only: a request cut to its run's budget still holds all its
+    /// bytes in the process's. Both are taken and given back under one lock, so a worker never
+    /// holds one while it waits for the other.
     /// </summary>
-    internal sealed class MemoryGate(long budget)
+    internal sealed class MemoryGate
     {
         private static readonly object Lock = new();
-        private static long s_processInUse;
+        private static readonly Pool ProcessPool = new(AvailableHalf());
+        private readonly long _budget;
+        private readonly Pool _process;
         private long _inUse;
+
+        public MemoryGate(long budget)
+            : this(budget, ProcessPool)
+        {
+        }
+
+        /// <param name="process">The budget shared with other runs, the process's own unless a test gives one.</param>
+        internal MemoryGate(long budget, Pool process)
+        {
+            _budget = budget;
+            _process = process;
+        }
 
         /// <summary>
         /// Working memory all concurrent optimizations may hold at once: half of what the runtime
         /// reports available, a container's limit included, as for the default worker count.
         /// Without that figure (.NET Standard 2.0) only each run's own budget applies.
         /// </summary>
-        internal static long ProcessBudget { get; } = AvailableHalf();
+        internal static long ProcessBudget => ProcessPool.Budget;
 
-        /// <returns>The share taken, to give back to <see cref="Exit"/>.</returns>
-        public long Enter(long bytes, CancellationToken ct)
+        /// <returns>The share taken from each budget, to give back to <see cref="Exit"/>.</returns>
+        public Share Enter(long bytes, CancellationToken ct)
         {
-            long share = Math.Min(Math.Max(0, bytes), budget);
-            if (share == 0) return 0;
-            long processShare = Math.Min(share, ProcessBudget);
+            long requested = Math.Max(0, bytes);
+            if (requested == 0) return default;
+            long share = Math.Min(requested, _budget);
+            long processShare = Math.Min(requested, _process.Budget);
             lock (Lock)
             {
-                while ((_inUse > 0 && _inUse + share > budget) || (s_processInUse > 0 && s_processInUse + processShare > ProcessBudget))
+                while ((_inUse > 0 && _inUse + share > _budget) || (_process.InUse > 0 && _process.InUse + processShare > _process.Budget))
                 {
                     ct.ThrowIfCancellationRequested();
                     Monitor.Wait(Lock, 100);
                 }
 
                 _inUse += share;
-                s_processInUse += processShare;
+                _process.InUse += processShare;
             }
 
-            return share;
+            return new Share(share, processShare);
         }
 
-        public void Exit(long share)
+        public void Exit(Share share)
         {
-            if (share == 0) return;
+            if (share.Run == 0 && share.Process == 0) return;
             lock (Lock)
             {
-                _inUse -= share;
-                s_processInUse -= Math.Min(share, ProcessBudget);
+                _inUse -= share.Run;
+                _process.InUse -= share.Process;
                 Monitor.PulseAll(Lock);
             }
         }
@@ -489,6 +506,17 @@ internal static class StreamRecompressor
 #else
             return long.MaxValue;
 #endif
+        }
+
+        /// <summary>What a worker took from its run's budget and from the process's.</summary>
+        internal readonly record struct Share(long Run, long Process);
+
+        /// <summary>A budget shared by several runs; its use changes only under the gate's lock.</summary>
+        internal sealed class Pool(long budget)
+        {
+            public long Budget { get; } = budget;
+
+            public long InUse { get; set; }
         }
     }
 

@@ -98,15 +98,40 @@ public sealed class OptimizerTests
         var gate = new StreamRecompressor.MemoryGate(100);
 
         // A share larger than the budget is cut to it and runs alone.
-        long whole = gate.Enter(1000, CancellationToken.None);
-        Assert.AreEqual(100, whole);
-        Task<long> waiting = Task.Run(() => gate.Enter(10, CancellationToken.None));
+        StreamRecompressor.MemoryGate.Share whole = gate.Enter(1000, CancellationToken.None);
+        Assert.AreEqual(100, whole.Run);
+        Task<StreamRecompressor.MemoryGate.Share> waiting = Task.Run(() => gate.Enter(10, CancellationToken.None));
         Assert.IsFalse(waiting.Wait(300), "A second share waits while the budget is spent.");
         gate.Exit(whole);
         Assert.IsTrue(waiting.Wait(10_000));
-        Assert.AreEqual(10, waiting.Result);
+        Assert.AreEqual(10, waiting.Result.Run);
         gate.Exit(waiting.Result);
-        Assert.AreEqual(0, gate.Enter(0, CancellationToken.None));
+        Assert.AreEqual(default, gate.Enter(0, CancellationToken.None));
+    }
+
+    [TestMethod]
+    public void TheProcessBudgetIsChargedWithTheWholeRequest()
+    {
+        // Two runs of 128 bytes each in a process of 256: a request of 192 holds 128 of its run's
+        // budget but all of its 192 bytes of the process's, so a second one waits for it.
+        var process = new StreamRecompressor.MemoryGate.Pool(256);
+        var first = new StreamRecompressor.MemoryGate(128, process);
+        var second = new StreamRecompressor.MemoryGate(128, process);
+
+        StreamRecompressor.MemoryGate.Share held = first.Enter(192, CancellationToken.None);
+        Assert.AreEqual(new StreamRecompressor.MemoryGate.Share(128, 192), held);
+        Task<StreamRecompressor.MemoryGate.Share> waiting = Task.Run(() => second.Enter(192, CancellationToken.None));
+        Assert.IsFalse(waiting.Wait(300), "192 and 192 do not fit in 256.");
+        first.Exit(held);
+        Assert.IsTrue(waiting.Wait(10_000));
+        second.Exit(waiting.Result);
+        Assert.AreEqual(0, process.InUse);
+
+        // More than the process's whole budget is cut to it, and runs alone.
+        StreamRecompressor.MemoryGate.Share whole = first.Enter(1000, CancellationToken.None);
+        Assert.AreEqual(new StreamRecompressor.MemoryGate.Share(128, 256), whole);
+        first.Exit(whole);
+        Assert.AreEqual(0, process.InUse);
     }
 
     [TestMethod]

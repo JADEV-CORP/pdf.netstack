@@ -929,7 +929,7 @@ public sealed class OptimizerHardeningTests
     public void ContentKeysWaitForTheMemoryGate()
     {
         (StreamRecompressor.Work work, int image) = GatedWork();
-        long held = work.Gate.Enter(long.MaxValue, CancellationToken.None);
+        StreamRecompressor.MemoryGate.Share held = work.Gate.Enter(long.MaxValue, CancellationToken.None);
         try
         {
             Assert.ThrowsExactly<OperationCanceledException>(() => work.ContentKey(image, Cancelled()));
@@ -937,7 +937,7 @@ public sealed class OptimizerHardeningTests
             Task<byte[]?> key = Task.Run(() => work.ContentKey(image, CancellationToken.None));
             Assert.IsFalse(key.Wait(300), "The decode waits while the gate's memory is spent.");
             work.Gate.Exit(held);
-            held = 0;
+            held = default;
             Assert.IsTrue(key.Wait(10_000));
             Assert.IsNotNull(key.Result);
         }
@@ -967,7 +967,7 @@ public sealed class OptimizerHardeningTests
         // The gate has 1 MiB left; the stream claims one byte and decodes to 4 MiB.
         const long decodeLimit = 64 << 20;
         (StreamRecompressor.Work work, int stream) = UnderstatedWork(4 << 20, decodeLimit);
-        long held = work.Gate.Enter((2 * decodeLimit) - (1 << 20), CancellationToken.None);
+        StreamRecompressor.MemoryGate.Share held = work.Gate.Enter((2 * decodeLimit) - (1 << 20), CancellationToken.None);
         try
         {
             Task done = Task.Run(() =>
@@ -977,7 +977,7 @@ public sealed class OptimizerHardeningTests
             });
             Assert.IsFalse(done.Wait(300), "The stream waits until what it decodes to fits.");
             work.Gate.Exit(held);
-            held = 0;
+            held = default;
             Assert.IsTrue(done.Wait(10_000));
         }
         finally
