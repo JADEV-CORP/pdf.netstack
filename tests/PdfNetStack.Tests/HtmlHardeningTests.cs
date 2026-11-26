@@ -91,6 +91,23 @@ public sealed class HtmlHardeningTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // timing: parallel tests would slow the measured code on a small runner
+    public void ALongWordInAListSelectorIsNotScannedPerElement()
+    {
+        // [a~=<1 MiB word>] tested on 500 elements with a="w": the word was searched for a space
+        // each time, half a billion character tests no budget counted, 4 s here. The list's words
+        // are compared whole, so a word with a space never matches anyway.
+        CssSelector selector = CssSelector.Parse("[a~=" + new string('w', 1 << 20) + "]")!.Single();
+        HtmlElement p = HtmlParser.Parse("<p a=\"w\">x</p>").Body.Descendants().First(e => e.Name == "p");
+        var budget = WorkBudget.Unlimited();
+
+        var clock = Stopwatch.StartNew();
+        for (int i = 0; i < 500; i++) Assert.IsFalse(selector.Matches(p, budget));
+
+        Assert.IsLessThan(1000, clock.ElapsedMilliseconds);
+    }
+
+    [TestMethod]
     public void NthChildOfCountsNestedSiblingsOnce()
     {
         // Styling goes depth first: between two <div> children of <body> it styles the <span> in
