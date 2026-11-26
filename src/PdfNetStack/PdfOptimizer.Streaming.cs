@@ -18,7 +18,7 @@ public static partial class PdfOptimizer
     private const long StreamingBatchBytes = 32L << 20;
 
     /// <summary>The source of a streaming run: a buffer, or a seekable stream whose content starts at offset 0.</summary>
-    private sealed class Source
+    internal sealed class Source
     {
         private readonly ReadOnlyMemory<byte> _memory;
         private readonly Stream? _stream;
@@ -94,7 +94,7 @@ public static partial class PdfOptimizer
 
     /// <param name="Rewritten">The candidate file holds a proven rewrite to deliver; otherwise the input is delivered.</param>
     /// <param name="CandidateSha256">Lowercase hex SHA-256 of the rewrite, when there is one.</param>
-    private sealed record StreamedOutcome(
+    internal sealed record StreamedOutcome(
         OptimizationDisposition Disposition,
         bool Rewritten,
         string Reason,
@@ -263,7 +263,7 @@ public static partial class PdfOptimizer
     /// stream, and proven by reading it back; the outcome says whether it is to be delivered.
     /// </summary>
     /// <param name="deadline">The call's deadline, started before the input was taken in.</param>
-    private static StreamedOutcome RunStreaming(Source source, Stream candidate, PdfOptimizerOptions options, Deadline deadline, CancellationToken ct)
+    internal static StreamedOutcome RunStreaming(Source source, Stream candidate, PdfOptimizerOptions options, Deadline deadline, CancellationToken ct)
     {
         // The rewrite lives in the candidate file, so there is no lossless result to fall back
         // on: a run out of time writes the input. The scan is part of the run's time.
@@ -509,6 +509,9 @@ public static partial class PdfOptimizer
                 stats = stats with { ObjectsVerified = compared, Phases = timings with { Verify = phase.Elapsed } };
             }
 
+            // A rewrite that finished past the time limit is not delivered, whether or not the
+            // proof ran: the writer's last check comes before the end of the file is flushed.
+            ct.ThrowIfCancellationRequested();
             string reason = Reason(options, recompressed);
             if (usageRightsRemoved) reason += " Usage rights removed.";
             return new StreamedOutcome(OptimizationDisposition.Optimized, true, reason, pageCount, stats, candidateHash, candidateLength);

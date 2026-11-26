@@ -210,6 +210,37 @@ public sealed class OptimizerHardeningTests
         CollectionAssert.AreEqual(input, output.ToArray());
     }
 
+    /// <summary>A candidate file whose flush, after the writer's last check, ends only once <paramref name="deadline"/> has passed and its timer has fired.</summary>
+    private sealed class LateFlushStream(Deadline deadline) : MemoryStream
+    {
+        public override void Flush()
+        {
+            SpinWait.SpinUntil(() => deadline.Passed, TimeSpan.FromSeconds(30));
+            Thread.Sleep(200);
+            base.Flush();
+        }
+    }
+
+    [TestMethod]
+    public void StreamingRewriteFinishedPastTheTimeLimitIsNotDelivered()
+    {
+        // 64 KiB of zeros stored unfiltered: any rewrite saves most of the file.
+        PdfBuilder b = PdfBuilder.Simple("x");
+        b.AddStream("", new byte[64 << 10]);
+        var source = new PdfOptimizer.Source(b.Build());
+        var limits = new PdfLimits { Timeout = TimeSpan.FromSeconds(1) };
+        var options = new PdfOptimizerOptions { Streaming = true, Verify = false, Limits = limits };
+
+        // A first run without the late flush is in time, and warms the passes up for the second.
+        PdfOptimizer.StreamedOutcome inTime = PdfOptimizer.RunStreaming(source, new MemoryStream(), options, Deadline.Start(limits), CancellationToken.None);
+        Deadline deadline = Deadline.Start(limits);
+        PdfOptimizer.StreamedOutcome late = PdfOptimizer.RunStreaming(source, new LateFlushStream(deadline), options, deadline, CancellationToken.None);
+
+        Assert.AreEqual(OptimizationDisposition.Optimized, inTime.Disposition, inTime.Reason);
+        Assert.AreEqual(OptimizationDisposition.LimitExceeded, late.Disposition, late.Reason);
+        Assert.IsFalse(late.Rewritten, "The input is written instead.");
+    }
+
     [TestMethod]
     public async Task StreamingSpoolStopsAtTheLimit()
     {

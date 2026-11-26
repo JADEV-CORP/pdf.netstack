@@ -700,6 +700,9 @@ public static partial class PdfOptimizer
                 }
 
                 stats = stats with { ObjectsVerified = compared, Phases = timings with { Verify = phase.Elapsed } };
+
+                // Nor one whose proof finished past it.
+                ct.ThrowIfCancellationRequested();
             }
 
             string reason = Reason(options, recompressed);
