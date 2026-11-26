@@ -33,6 +33,13 @@ public static partial class PdfOptimizer
     /// </param>
     /// <param name="cancellationToken">Cancels between and within passes.</param>
     /// <returns>What was written and why.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="output"/> is null.</exception>
+    /// <exception cref="ArgumentException">An option is out of range, or two options do not go together.</exception>
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="cancellationToken"/> was cancelled; what reached <paramref name="output"/>
+    /// is not a complete file. Running out of time (<see cref="PdfLimits.Timeout"/>) is not a
+    /// cancellation: the result then says so.
+    /// </exception>
     public static PdfOptimizationResult Optimize(
         ReadOnlyMemory<byte> input,
         Stream output,
@@ -108,6 +115,12 @@ public static partial class PdfOptimizer
     }
 
     /// <summary>Optimizes a PDF and returns the output bytes together with the result.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="input"/> is null.</exception>
+    /// <exception cref="ArgumentException">An option is out of range, or two options do not go together.</exception>
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="cancellationToken"/> was cancelled; nothing is returned. Running out of time
+    /// (<see cref="PdfLimits.Timeout"/>) is not a cancellation: the result then says so.
+    /// </exception>
     public static (byte[] Output, PdfOptimizationResult Result) Optimize(
         byte[] input,
         PdfOptimizerOptions? options = null,
@@ -150,6 +163,12 @@ public static partial class PdfOptimizer
     /// part of an input over the limits that was passed on. A read of <paramref name="input"/> or a
     /// write to <paramref name="output"/> that ignores the token is not waited for: such a write
     /// may still complete after the call has ended, with the bytes it was given, and nothing follows it.
+    /// </exception>
+    /// <exception cref="ArgumentNullException"><paramref name="input"/> or <paramref name="output"/> is null.</exception>
+    /// <exception cref="ArgumentException">An option is out of range, or two options do not go together.</exception>
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="cancellationToken"/> was cancelled, also while the input was being read;
+    /// what reached <paramref name="output"/> is not a complete file.
     /// </exception>
     public static async Task<PdfOptimizationResult> OptimizeAsync(
         Stream input,
@@ -358,6 +377,15 @@ public static partial class PdfOptimizer
     /// <exception cref="PdfLimitExceededException">
     /// Time ran out (<see cref="PdfLimits.Timeout"/>) while the source was being read into memory
     /// or copied over the limits; the destination is then left as it was.
+    /// </exception>
+    /// <exception cref="ArgumentNullException"><paramref name="sourcePath"/> or <paramref name="destinationPath"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// Source and destination are the same file, a path is not valid, an option is out of range,
+    /// or two options do not go together.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="cancellationToken"/> was cancelled, also while the source was being read;
+    /// the destination is left as it was.
     /// </exception>
     public static async Task<PdfOptimizationResult> OptimizeFileAsync(
         string sourcePath,
