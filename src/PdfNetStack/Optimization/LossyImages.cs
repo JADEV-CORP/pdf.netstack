@@ -696,7 +696,7 @@ internal static class LossyImages
             case ImageCoding.Jpeg:
                 try
                 {
-                    Raster r = JpegDecoder.Decode(data, g.ColorTransform, decodeLimit);
+                    Raster r = JpegDecoder.Decode(data, g.ColorTransform, decodeLimit, (long)g.Width * g.Height);
                     return r.Width == g.Width && r.Height == g.Height && r.Channels == g.Components ? r : null;
                 }
                 catch (JpegFormatException)
@@ -747,13 +747,14 @@ internal static class LossyImages
     /// A JPEG 2000 image as 8 bit samples in its dictionary's color space, as readers take it
     /// (ISO 32000-1, 7.4.9). Null unless the data has exactly that many color channels, no
     /// opacity channel, the dictionary's size, and colors that are not sYCC (which a dictionary
-    /// color space would leave undefined).
+    /// color space would leave undefined). Data of a larger size is refused before its planes
+    /// are allocated.
     /// </summary>
     private static Raster? DecodeJpx(ReadOnlySpan<byte> data, int width, int height, int components, long decodeLimit)
     {
         try
         {
-            Jpeg2000Image image = Jpeg2000Decoder.Decode(data, decodeLimit);
+            Jpeg2000Image image = Jpeg2000Decoder.Decode(data, decodeLimit, (long)width * height);
             if (image.Width != width || image.Height != height || image.ColorSpace == 18) return null;
             if (image.Channels.Count != components || image.Channels.Any(c => c.Opacity)) return null;
             return (long)width * height * components > decodeLimit ? null : image.ToRaster(components, scale: true);
@@ -778,9 +779,11 @@ internal static class LossyImages
 
         if (plan.Coding == ImageCoding.Jpx) return DecodeJpx(data, plan.Width, plan.Height, plan.Components, decodeLimit);
 
+        // A frame larger than the plan's size, the pixels that were charged, is refused at its header.
+        long pixels = (long)plan.Width * plan.Height;
         try
         {
-            using (JpegImage header = JpegReader.Read(data, decodeLimit))
+            using (JpegImage header = JpegReader.Read(data, decodeLimit, pixels))
             {
                 if (header.Components.Length != plan.Components || header.Width != plan.Width || header.Height != plan.Height) return null;
                 quality = JpegQuantization.EstimateQuality(header.Components[0].Quantization);
@@ -792,7 +795,7 @@ internal static class LossyImages
                 if (header.Components.Length == 4 && header.AdobeTransform is not (0 or 2)) return null;
             }
 
-            return JpegDecoder.Decode(data, plan.ColorTransform, decodeLimit);
+            return JpegDecoder.Decode(data, plan.ColorTransform, decodeLimit, pixels);
         }
         catch (JpegFormatException)
         {
