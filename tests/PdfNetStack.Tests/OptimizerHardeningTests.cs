@@ -1021,6 +1021,36 @@ public sealed class OptimizerHardeningTests
     }
 
     [TestMethod]
+    public void JpegWaitsForTheCoefficientsItsFrameHolds()
+    {
+        // The gate has 2 MiB left; the dictionary says 1 by 1 and the JPEG's frame 1024 by 1024,
+        // whose coefficients take 2 MiB on their own.
+        const long decodeLimit = 64 << 20;
+        byte[] jpeg = SyntheticImages.Jpeg(SyntheticImages.Photo(1024, 1024, 1), 50);
+        PdfBuilder b = PdfBuilder.Simple("x");
+        int image = b.AddStream("/Type/XObject/Subtype/Image/Width 1/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8/Filter/DCTDecode", jpeg);
+        b.Set(1, $"<</Type/Catalog/Pages 2 0 R/Image {image} 0 R>>");
+        PdfFile file = PdfFile.Open(b.Build(), decodeLimit);
+        StreamRecompressor.Work work = StreamRecompressor.Prepare(file, ObjectGraph.Collect(file, false, false, CancellationToken.None), RecompressionScope.All,
+            CompressionLevel.Fastest, false, true, false, new JpegSettings(null), null, decodeLimit, CancellationToken.None);
+        int stream = work.IndexOf(image);
+        StreamRecompressor.MemoryGate.Share held = work.Gate.Enter((2 * decodeLimit) - (2 << 20), CancellationToken.None);
+        try
+        {
+            Task<StreamRecompressor.Result?> done = Task.Run(() => work.Execute(stream, false, CancellationToken.None));
+            Assert.IsFalse(done.Wait(300), "The JPEG waits until its coefficients fit.");
+            work.Gate.Exit(held);
+            held = default;
+            Assert.IsTrue(done.Wait(10_000));
+            Assert.IsTrue(done.Result is null or { Jpeg: true });
+        }
+        finally
+        {
+            work.Gate.Exit(held);
+        }
+    }
+
+    [TestMethod]
     public void WithoutRecompressionAJpegKeepsItsBytes()
     {
         byte[] jpeg = JpegCodecTests.Fixture("photo-q95.jpg");

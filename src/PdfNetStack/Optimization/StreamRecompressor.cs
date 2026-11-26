@@ -804,7 +804,10 @@ internal static class StreamRecompressor
         file.Resolve(o) is PdfNumber { IsInteger: true } n && n.IntegerValue is > 0 and < int.MaxValue ? (int)n.IntegerValue : 0;
 
     /// <param name="admitted">The decoded bytes the stream was admitted for; past them it is not decoded.</param>
-    /// <exception cref="StreamDecodeException">With <see cref="StreamDecodeException.IsLimit"/>: the stream decodes past <paramref name="admitted"/>, which is less than <paramref name="decodeLimit"/>.</exception>
+    /// <exception cref="StreamDecodeException">
+    /// With <see cref="StreamDecodeException.IsLimit"/>: the stream decodes past <paramref name="admitted"/>,
+    /// or is a JPEG whose frame holds more samples than that, and <paramref name="admitted"/> is less than <paramref name="decodeLimit"/>.
+    /// </exception>
     private static Result? Recompress(PdfStream stream, Plan plan, Flate level, bool imagePredictors, long admitted, long decodeLimit, ResourceBudget? budget, Action<byte[]>? reportHash, out bool rejected)
     {
         rejected = false;
@@ -847,7 +850,7 @@ internal static class StreamRecompressor
 
         Result? Reencode(out bool gate)
         {
-            Result? best = Choose(decoded, plan, originalCost, level, imagePredictors, decodeLimit, budget, out gate);
+            Result? best = Choose(decoded, plan, originalCost, level, imagePredictors, admitted, decodeLimit, budget, out gate);
             if (plan.Image is null || plan.Images is null) return best;
 
             // Lossy candidates must beat the best lossless (or requantized) encoding by a clear margin.
@@ -980,7 +983,8 @@ internal static class StreamRecompressor
         return probe.Length;
     }
 
-    private static Result? Choose(DecodedStream decoded, Plan plan, int originalCost, Flate flate, bool imagePredictors, long decodeLimit, ResourceBudget? budget, out bool rejected)
+    /// <param name="admitted">The decoded bytes the stream was admitted for (see <see cref="Recompress"/>).</param>
+    private static Result? Choose(DecodedStream decoded, Plan plan, int originalCost, Flate flate, bool imagePredictors, long admitted, long decodeLimit, ResourceBudget? budget, out bool rejected)
     {
         rejected = false;
         if (decoded.LayersDecoded == 0 && plan.Filters.Count > 0 && plan.Jpeg is null && plan.Bilevel?.Ccitt is null) return null;
@@ -1087,6 +1091,11 @@ internal static class StreamRecompressor
 
         if (plan.Jpeg is { } jpeg && remaining.Count == 1)
         {
+            // The coefficients take the size the JPEG's own frame gives, which the dictionary the
+            // stream was admitted by may understate, as /DL may for other data: a frame of more
+            // samples than were admitted waits to be admitted for more.
+            if (admitted < decodeLimit && FrameSamples(decoded.Data.Span) > admitted) throw StreamDecodeException.OverLimit();
+
             byte[]? transcoded = JpegTranscoder.TryTranscode(decoded.Data.Span, jpeg.Quality, jpeg.ColorTransform, jpeg.Components, decodeLimit, out bool requantized, jpeg.Progressive);
             if (transcoded is not null && requantized && jpeg.MinSsim is { } gate
                 && !LossyImages.RequantizationPasses(decoded.Data.Span, transcoded, jpeg.ColorTransform, gate, decodeLimit, budget))
@@ -1111,6 +1120,23 @@ internal static class StreamRecompressor
         (PdfObject wf, PdfObject? wp) = BuildChain(withFlate, null);
         Consider(wrapped, wf, wp);
         return best;
+    }
+
+    /// <summary>
+    /// Samples the frame header of a JPEG gives; its coefficients take up to two bytes for each.
+    /// Zero when it has no header that can be read, which leaves the transcoder to refuse it.
+    /// </summary>
+    private static long FrameSamples(ReadOnlySpan<byte> jpeg)
+    {
+        try
+        {
+            JpegHeader header = JpegHeader.Read(jpeg);
+            return (long)header.Width * header.Height * header.Components;
+        }
+        catch (FormatException)
+        {
+            return 0;
+        }
     }
 
     /// <summary>
