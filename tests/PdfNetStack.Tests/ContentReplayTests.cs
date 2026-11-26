@@ -161,7 +161,7 @@ public sealed class ContentReplayTests
         string expected = $" {new string('7', 400)}.5/{new string('n', 300)}A({new string('s', 2000)}A)Tj\n";
         Assert.AreEqual(expected, Encoding.ASCII.GetString(compacted));
         Assert.IsNull(ContentCompactor.FindDifference(Encoding.ASCII.GetBytes(content), compacted));
-        byte[] changed = Encoding.ASCII.GetBytes(expected.Replace("7.5/", "7.6/", StringComparison.Ordinal));
+        byte[] changed = Encoding.ASCII.GetBytes(expected.Replace("7.5/", "7.6/"));
         Assert.AreEqual("token 0 differs", ContentCompactor.FindDifference(Encoding.ASCII.GetBytes(content), changed));
     }
 

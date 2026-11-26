@@ -473,7 +473,7 @@ public sealed class FontProgramTests
         // C: one flex, depth 50, ending where the Type 1 program says.
         PathElement flex = Outline("C").Path.Single(e => e.Kind == 'F');
         Assert.AreEqual(50, flex.Depth);
-        CollectionAssert.AreEqual(new double[] { 370, 100 }, flex.Points[10..]);
+        CollectionAssert.AreEqual(new double[] { 370, 100 }, flex.Points.Skip(10).ToArray());
 
         // D: widths and coordinates from div, rounded to 16.16 as readers compute them.
         GlyphOutline d = Outline("D");

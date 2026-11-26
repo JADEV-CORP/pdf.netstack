@@ -574,7 +574,7 @@ public sealed class LinearizationTests
     {
         string? path = new[] { "/opt/homebrew/bin/qpdf", "/usr/local/bin/qpdf", "/usr/bin/qpdf" }.FirstOrDefault(File.Exists);
         if (path is null) return null;
-        using var process = Process.Start(new ProcessStartInfo(path, ["--version"]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+        using var process = Process.Start(new ProcessStartInfo(path, "--version") { RedirectStandardOutput = true, RedirectStandardError = true })!;
         string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
         process.WaitForExit();
         Match version = Regex.Match(output, @"qpdf version (\d+)\.(\d+)\.(\d+)");
@@ -590,7 +590,7 @@ public sealed class LinearizationTests
         try
         {
             File.WriteAllBytes(path, pdf);
-            using var process = Process.Start(new ProcessStartInfo(Qpdf, ["--check-linearization", path]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+            using var process = Process.Start(new ProcessStartInfo(Qpdf, "--check-linearization \"" + path + "\"") { RedirectStandardOutput = true, RedirectStandardError = true })!;
             string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
             process.WaitForExit();
             // Exit code 3 also covers warnings about the content, such as a page tree repaired

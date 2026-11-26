@@ -89,8 +89,11 @@ public sealed class UniversalAccessTests
     {
         PdfObject? contents = doc.Resolve(doc.Pages[page].Dictionary["Contents"]);
         IEnumerable<PdfObject> parts = contents is PdfArray a ? a : [contents!];
-        return string.Concat(parts.Select(p => Encoding.Latin1.GetString(doc.GetStreamData((PdfStream)doc.Resolve(p)!))));
+        return string.Concat(parts.Select(p => Compat.Latin1.GetString(doc.GetStreamData((PdfStream)doc.Resolve(p)!))));
     }
+
+    // Regex.Count is not on .NET Framework, which the tests also run on.
+    private static int Count(string text, string pattern) => Regex.Matches(text, pattern).Cast<Match>().Count();
 
     private static PdfDictionary Root(PdfDocument doc) => (PdfDictionary)doc.Resolve(doc.Catalog["StructTreeRoot"])!;
 
@@ -145,7 +148,7 @@ public sealed class UniversalAccessTests
 
         // Every MCID of the page, numbered from 0, has its element in the parent tree, and the link annotation too.
         string content = Content(back, 0);
-        int[] mcids = [.. Regex.Matches(content, @"/MCID\s+(\d+)").Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))];
+        int[] mcids = [.. Regex.Matches(content, @"/MCID\s+(\d+)").Cast<Match>().Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))];
         CollectionAssert.AreEqual(Enumerable.Range(0, mcids.Length).ToArray(), mcids);
         var nums = (PdfArray)back.Resolve(((PdfDictionary)back.Resolve(Root(back)["ParentTree"])!)["Nums"])!;
         var parents = new Dictionary<long, PdfObject>();
@@ -158,7 +161,7 @@ public sealed class UniversalAccessTests
         Assert.AreEqual(((PdfNumber)Root(back)["ParentTreeNextKey"]!).IntegerValue, parents.Keys.Max() + 1);
 
         // Marked content is balanced, artifacts carry their kind, and the attributes are written.
-        Assert.AreEqual(Regex.Count(content, @"\b(BDC|BMC)\b"), Regex.Count(content, @"\bEMC\b"));
+        Assert.AreEqual(Count(content, @"\b(BDC|BMC)\b"), Count(content, @"\bEMC\b"));
         StringAssert.Matches(content, new Regex(@"/Artifact\s*<<\s*/Type\s*/Pagination\s*/Subtype\s*/Header\s*>>\s*BDC"));
         StringAssert.Matches(content, new Regex(@"/Artifact\s*<<\s*/Type\s*/Layout\s*>>\s*BDC"));
         PdfDictionary th = Find(back, "TH");
@@ -227,7 +230,7 @@ public sealed class UniversalAccessTests
         PdfDocument back = PdfDocument.Open(doc.ToArray());
         Assert.AreEqual("Document(Table(TR(TD(0))),P(1,Span(2)))", Tree(back, Document(back), mcids: true));
         Assert.IsNull(Find(back, "Table")["Pg"]);
-        Assert.AreEqual(3, Regex.Count(Content(back, 0), "BDC"));
+        Assert.AreEqual(3, Count(Content(back, 0), "BDC"));
     }
 
     [TestMethod]
@@ -299,7 +302,7 @@ public sealed class UniversalAccessTests
         }
 
         string content = Content(PdfDocument.Open(doc.ToArray()), 0);
-        Assert.AreEqual(Regex.Count(content, @"\b(BDC|BMC)\b"), Regex.Count(content, @"\bEMC\b"));
+        Assert.AreEqual(Count(content, @"\b(BDC|BMC)\b"), Count(content, @"\bEMC\b"));
     }
 
     [TestMethod]
@@ -434,7 +437,7 @@ public sealed class UniversalAccessTests
         string xmp = Xmp(back);
         StringAssert.Contains(xmp, "<pdfaid:part>3</pdfaid:part>");
         StringAssert.Contains(xmp, "<pdfuaid:part>1</pdfuaid:part>");
-        Assert.AreEqual(1, Regex.Count(xmp, "<pdfaExtension:schemas>"));
+        Assert.AreEqual(1, Count(xmp, "<pdfaExtension:schemas>"));
         StringAssert.Contains(xmp, "<pdfaSchema:prefix>fx</pdfaSchema:prefix>");
         StringAssert.Contains(xmp, "<pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>");
         var parsed = new System.Xml.XmlDocument { XmlResolver = null };
@@ -475,7 +478,7 @@ public sealed class UniversalAccessTests
         PdfDocument back = PdfDocument.Open(first.ToArray(Ua));
         Assert.HasCount(1, (PdfArray)back.Resolve(Root(back)["K"])!);
         Assert.AreEqual("Document(H1,P(Link(OBJR)),Figure,Table(TR(TH),TR(TD)),L(LI(Lbl,LBody)),P,H2)", Tree(back, Document(back)));
-        int[] mcids = [.. Regex.Matches(Content(back, 0), @"/MCID\s+(\d+)").Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))];
+        int[] mcids = [.. Regex.Matches(Content(back, 0), @"/MCID\s+(\d+)").Cast<Match>().Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))];
         Assert.HasCount(mcids.Length, mcids.Distinct());
         Assert.AreEqual(mcids.Length - 1, mcids.Max());
         Assert.AreNotEqual(((PdfNumber)back.Pages[0].Dictionary["StructParents"]!).IntegerValue, ((PdfNumber)back.Pages[1].Dictionary["StructParents"]!).IntegerValue);
@@ -577,8 +580,8 @@ public sealed class UniversalAccessTests
 
         // Only the untagged field fails, once for its tag and once for its description.
         string message = Failures(doc);
-        Assert.AreEqual(1, Regex.Count(message, "28-010"), message);
-        Assert.AreEqual(1, Regex.Count(message, "28-005"), message);
+        Assert.AreEqual(1, Count(message, "28-010"), message);
+        Assert.AreEqual(1, Count(message, "28-005"), message);
         Assert.ThrowsExactly<InvalidOperationException>(() => doc.Structure.Root.Add(PdfStructureType.Form).AddAnnotation(tagged.Widgets[0]));
     }
 
