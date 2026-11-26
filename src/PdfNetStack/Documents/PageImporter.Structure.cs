@@ -28,10 +28,6 @@ internal sealed partial class PageImporter
     private bool _roleMapMerged;
     private bool _classMapMerged;
 
-    // Source numbers of shared XObjects whose structure key was removed because no element
-    // of the import that copied them tags them. A later import that does gives the key back.
-    private readonly HashSet<int> _unkeyed = [];
-
     // Element IDs of the source that another element of the target already uses, with the
     // unique ID their copies carry. Table header references are rewritten to match.
     private readonly Dictionary<string, string> _idRenames = new(StringComparer.Ordinal);
@@ -64,8 +60,8 @@ internal sealed partial class PageImporter
 
     /// <summary>
     /// What finishing the structure may change in objects the target already has: the catalog,
-    /// the structure root with its kids and parent tree, the role and class maps while this
-    /// source's are not merged in, and XObjects an earlier import left without their key.
+    /// the structure root with its kids and parent tree, and the role and class maps while this
+    /// source's are not merged in.
     /// </summary>
     private TargetState SaveStructureState()
     {
@@ -84,11 +80,6 @@ internal sealed partial class PageImporter
 
             if (!_roleMapMerged) state.Save(_target.Resolve(root["RoleMap"]) as PdfDictionary);
             if (!_classMapMerged) state.Save(_target.Resolve(root["ClassMap"]) as PdfDictionary);
-        }
-
-        foreach (int source in _unkeyed)
-        {
-            if (_shared.TryGetValue(source, out int number) && _target.Objects.TryGetValue(number, out PdfObject? copy) && copy is PdfStream stream) state.Save(stream.Dictionary);
         }
 
         return state;
@@ -341,25 +332,29 @@ internal sealed partial class PageImporter
     private void FinishStructure(StructureCopy? copy, Dictionary<int, int> pages, Dictionary<int, int> batch, List<int> newlyShared, bool targetWasEmpty, CancellationToken ct)
     {
         _structure = null;
+
+        // XObjects the source's parent tree maps are copied with each round (IsRoundBound). A
+        // shared one maps nothing: a structure key it carries would index nothing in the target,
+        // and collide with the target's own keys.
+        foreach (int source in newlyShared) DropStructureKeys(_target.Objects[_shared[source]]);
         if (copy is null)
         {
-            // An untagged source: structure keys its XObjects carry index nothing in the target,
-            // and would collide with the target's own keys.
-            DropKeys(newlyShared, targetWasEmpty);
+            // An untagged source: the same goes for every XObject.
+            DropKeys(batch, targetWasEmpty);
             return;
         }
 
         PdfDictionary? root = _target.Resolve(_target.Catalog["StructTreeRoot"]) as PdfDictionary;
         long first = root is null ? 0 : NextParentTreeKey(root);
 
-        // Every page, annotation and XObject may take a key. A target whose keys leave no room
-        // below the largest integer gets the pages untagged: Import has no new way to fail.
-        long needed = pages.Count + batch.Count + (2L * (newlyShared.Count + _unkeyed.Count));
+        // Every page, annotation and XObject may take a key, an XObject two. A target whose keys
+        // leave no room below the largest integer gets the pages untagged: Import has no new way to fail.
+        long needed = pages.Count + (2L * batch.Count);
         if (first > int.MaxValue - needed)
         {
             _target.Budget.Diagnostics.Skipped("The target's parent tree has no keys left for the imported pages; they were copied untagged.");
             ResetUnmergedRenames();
-            DropKeys(newlyShared, targetWasEmpty);
+            DropKeys(batch, targetWasEmpty);
             return;
         }
 
@@ -376,24 +371,23 @@ internal sealed partial class PageImporter
             }
         }
 
+        // Annotations, and XObjects the source's tree maps, are copied with each round: their
+        // keys map to the round's elements. A key whose elements stayed behind is dropped.
         foreach ((int source, int target) in batch)
         {
-            if (_source.Objects.TryGetValue(source, out PdfObject? annotation) && annotation is PdfDictionary d
-                && copy.ParentTreeValue(_source, d["StructParent"]) is PdfObject value && _target.Objects[target] is PdfDictionary annotationCopy)
+            if (!_source.Objects.TryGetValue(source, out PdfObject? original)) continue;
+            if (original is PdfDictionary annotation)
             {
-                entries.Add((next, value));
-                annotationCopy.Set("StructParent", PdfNumber.FromInteger(next++));
-            }
-        }
+                if (copy.ParentTreeValue(_source, annotation["StructParent"]) is PdfObject value && _target.Objects[target] is PdfDictionary annotationCopy)
+                {
+                    entries.Add((next, value));
+                    annotationCopy.Set("StructParent", PdfNumber.FromInteger(next++));
+                }
 
-        // XObjects are shared by every import from this source, so only those this call copied
-        // first get keys, mapped to this call's elements, and those an earlier call left without.
-        // What an XObject carries is decided by the source: the copy may have lost it.
-        foreach (int source in newlyShared.Concat(_unkeyed).ToList())
-        {
-            PdfObject target = _target.Objects[_shared[source]];
-            if (!_source.Objects.TryGetValue(source, out PdfObject? original) || original is not PdfStream stream || target is not PdfStream xobject) continue;
-            bool lost = false;
+                continue;
+            }
+
+            if (original is not PdfStream stream || _target.Objects[target] is not PdfStream xobject) continue;
             foreach (string key in XObjectStructureKeys)
             {
                 if (!stream.Dictionary.ContainsKey(key)) continue;
@@ -405,12 +399,8 @@ internal sealed partial class PageImporter
                 else
                 {
                     xobject.Dictionary.Remove(key);
-                    lost = true;
                 }
             }
-
-            if (lost) _unkeyed.Add(source);
-            else _unkeyed.Remove(source);
         }
 
         if (copy.Tops.Count == 0 && entries.Count == 0)
@@ -903,10 +893,10 @@ internal sealed partial class PageImporter
         // keeps no record of its own; report it once the diagnostics channel exists.
     }
 
-    /// <summary>The import brings no structure: the shared XObjects it copied lose their keys, and the language is carried.</summary>
-    private void DropKeys(List<int> newlyShared, bool targetWasEmpty)
+    /// <summary>The round brings no structure: the XObjects copied with it lose their keys, and the language is carried.</summary>
+    private void DropKeys(Dictionary<int, int> batch, bool targetWasEmpty)
     {
-        foreach (int source in newlyShared) DropStructureKeys(_target.Objects[_shared[source]]);
+        foreach (int target in batch.Values) DropStructureKeys(_target.Objects[target]);
         CarryLanguage([], targetWasEmpty);
     }
 

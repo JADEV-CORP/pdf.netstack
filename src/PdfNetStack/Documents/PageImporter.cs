@@ -28,8 +28,8 @@ internal sealed partial class PageImporter
     private readonly PdfDocument _target;
     private readonly Dictionary<int, int> _shared = new();
 
-    // Source numbers of the shared objects the current call copied first, so their structure
-    // keys can be remapped once the copies exist. Null outside Import.
+    // Source numbers of the shared objects the current call copied first, so a failure can
+    // forget them and their structure keys can be dropped once the copies exist. Null outside Import.
     private List<int>? _newlyShared;
 
     // What IsRoundBound decided so far in the current call, and the call's token.
@@ -54,7 +54,6 @@ internal sealed partial class PageImporter
         // Everything this call allocates is numbered from here, so a failure can take it back.
         int firstNumber = _target.NextNumber;
         var idRenames = new Dictionary<string, string>(_idRenames, StringComparer.Ordinal);
-        var unkeyed = new HashSet<int>(_unkeyed);
         bool roleMapMerged = _roleMapMerged, classMapMerged = _classMapMerged;
 
         // Reserve numbers for every page first so links between them can be remapped.
@@ -100,8 +99,6 @@ internal sealed partial class PageImporter
             _roleMapMerged = roleMapMerged;
             _classMapMerged = classMapMerged;
             ResetUnmergedRenames();
-            _unkeyed.Clear();
-            _unkeyed.UnionWith(unkeyed);
             _idRenames.Clear();
             foreach (KeyValuePair<string, string> rename in idRenames) _idRenames[rename.Key] = rename.Value;
             for (int number = firstNumber; number < _target.NextNumber; number++) _target.Objects.Remove(number);
@@ -383,8 +380,11 @@ internal sealed partial class PageImporter
     /// <summary>
     /// True when the copy of source object <paramref name="number"/> depends on the round that
     /// makes it: it refers, directly or through other objects, to a page, an annotation or a
-    /// structure element, which each round copies or maps anew. A link's destination held as an
-    /// object is one: shared, every copy of a repeated page would jump to the first.
+    /// structure element, which each round copies or maps anew, or it is an XObject the source's
+    /// parent tree maps to elements, which each round maps to its own copies. A link's
+    /// destination held as an object is one: shared, every copy of a repeated page would jump to
+    /// the first. A tagged form is another: shared, its content would belong to the first copy's
+    /// elements only.
     /// </summary>
     /// <remarks>
     /// References can loop, so objects are decided a strongly connected component at a time
@@ -483,7 +483,7 @@ internal sealed partial class PageImporter
 
                 return false;
             case PdfStream s:
-                return LeadsToRound(s.Dictionary, key, depth, successors);
+                return IsTaggedXObject(s) || LeadsToRound(s.Dictionary, key, depth, successors);
             case PdfDictionary d:
                 bool annotation = IsAnnotation(d);
                 for (int i = 0; i < d.Count; i++)
@@ -499,6 +499,18 @@ internal sealed partial class PageImporter
             default:
                 return false;
         }
+    }
+
+    /// <summary>True for an XObject with a key the source's parent tree maps (ISO 32000-1, 14.7.4.4).</summary>
+    private bool IsTaggedXObject(PdfStream stream)
+    {
+        if (SourceStructure(_token) is not { } index) return false;
+        foreach (string key in XObjectStructureKeys)
+        {
+            if (_source.Resolve(stream.Dictionary[key]) is PdfNumber { IsInteger: true } k && k.IntegerValue is >= 0 and <= int.MaxValue && index.ParentTree.ContainsKey((int)k.IntegerValue)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>What a reference counts for in <see cref="LeadsToRound"/>, following MapReference.</summary>
