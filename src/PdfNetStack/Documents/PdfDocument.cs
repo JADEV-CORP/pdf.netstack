@@ -108,8 +108,10 @@ public sealed class PdfDocument : IDisposable
     private bool _pageTreeMatchesFile = true;
     private readonly Dictionary<int, List<(string Key, PdfObject Value)>> _inherited = new();
 
-    // What the file holds, parsed afresh, for incremental saves to compare with.
+    // What the file holds, parsed afresh, for incremental saves to compare with. Once a save has
+    // appended to the caller's stream, the next save reads that stream back for it.
     private PdfFile? _baseline;
+    private bool _appended;
 
     internal int NextNumber { get; set; } = 1;
 
@@ -1163,12 +1165,19 @@ public sealed class PdfDocument : IDisposable
     /// <param name="output">
     /// Receives the original file followed by the update, written from its current position.
     /// When it is the stream given to <see cref="OpenOnDemand"/>, only the update is written, at
-    /// the end of that stream, and later saves build on the updated file.
+    /// the end of that stream, and later saves build on the updated file: the next save reads the
+    /// stream back first, charged to the document's <see cref="PdfLoadOptions.Limits"/>, and
+    /// writes nothing when that fails. The update already written stays complete.
     /// </param>
     /// <exception cref="InvalidOperationException">The document was created rather than opened, or has no pages.</exception>
     /// <exception cref="NotSupportedException">
     /// The document is encrypted or set to be encrypted, or it was damaged and had to be rebuilt
-    /// when opened. Save such documents in full with <see cref="Save(Stream, PdfSaveOptions?)"/>.
+    /// when opened, or the stream an earlier save appended to no longer reads as that save left
+    /// it. Save such documents in full with <see cref="Save(Stream, PdfSaveOptions?)"/>.
+    /// </exception>
+    /// <exception cref="PdfLimitExceededException">
+    /// Reading back the stream an earlier save appended to decodes more than the document's
+    /// <see cref="PdfLimits.MaxTotalDecodedBytes"/> has left. Nothing is written.
     /// </exception>
     public void SaveIncremental(Stream output)
     {
@@ -1182,7 +1191,7 @@ public sealed class PdfDocument : IDisposable
         if (Pages.Count == 0) throw new InvalidOperationException("A PDF must have at least one page.");
         _outlines?.WriteTo(this);
 
-        PdfFile baseline = _baseline ??= _file.Fork();
+        PdfFile baseline = Baseline();
         if (!PageTreeUnchanged(baseline))
         {
             var pagesNode = new PdfDictionary { ["Type"] = new PdfName("Pages") };
@@ -1239,12 +1248,46 @@ public sealed class PdfDocument : IDisposable
 
         if (inPlace)
         {
-            // The stream now holds the update; later saves compare with it and append to it.
-            _baseline = PdfFile.Open(output, DecodeLimit, Budget);
+            // The stream now holds the update; later saves compare with it and append to it. It is
+            // read back by the next save, so a read that fails stops that save before it writes
+            // and never leaves this one half recorded.
+            _baseline = null;
+            _appended = true;
             foreach (int number in update.Keys) _inherited.Remove(number);
             _openedPages = Pages.Select(p => p.Number).ToList();
             _pageTreeMatchesFile = true;
         }
+    }
+
+    /// <summary>
+    /// What an incremental save compares with and appends to: the file as opened or, once a save
+    /// has appended to the caller's stream, that stream read back.
+    /// </summary>
+    /// <exception cref="PdfLimitExceededException">Reading the stream back ran out of the decode budget.</exception>
+    /// <exception cref="NotSupportedException">The stream no longer reads as the last save left it.</exception>
+    private PdfFile Baseline()
+    {
+        if (_baseline is not null) return _baseline;
+        if (!_appended) return _baseline = _file!.Fork();
+
+        PdfFile reread;
+        try
+        {
+            reread = PdfFile.Open(_sourceStream!, DecodeLimit, Budget);
+        }
+        catch (PdfFormatException e)
+        {
+            throw ReadBackFailed(e);
+        }
+
+        // A file this document wrote only needs rebuilding when decoding it was cut short, or when
+        // someone else changed it; neither describes the file well enough to append to.
+        if (reread.WasReconstructed) throw ReadBackFailed(null);
+        return _baseline = reread;
+
+        Exception ReadBackFailed(Exception? inner) => Budget.DecodedBytesLeft < 0
+            ? Budget.Exceeded(PdfLimitKind.TotalDecodedBytes, "Reading back the file the last incremental save wrote decodes more than the document's limit allows (PdfLimits.MaxTotalDecodedBytes); nothing was written.")
+            : new NotSupportedException("The stream no longer reads as the last incremental save left it; nothing was written. Save the document in full instead.", inner);
     }
 
     /// <summary>True when the pages are those the file's page tree lists, in its order, under its root.</summary>
