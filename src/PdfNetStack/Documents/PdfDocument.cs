@@ -585,11 +585,13 @@ public sealed class PdfDocument : IDisposable
     /// document level entries of the sources are not merged. The sources are not changed and must
     /// stay open until the merge returns.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">A source does not permit copying its content: it is encrypted, was opened without its owner password, and its permissions leave out <see cref="PdfPermissions.CopyContent"/>.</exception>
     public static PdfDocument Merge(IEnumerable<PdfDocument> documents) => Merge(documents, null, CancellationToken.None);
 
     /// <summary>Creates a document holding all pages of the given documents, in order, as <see cref="Merge(IEnumerable{PdfDocument})"/> does.</summary>
     /// <param name="documents">The documents whose pages to copy.</param>
     /// <param name="cancellationToken">Observed before each document and while its pages and their objects are copied.</param>
+    /// <exception cref="InvalidOperationException">A source does not permit copying its content: it is encrypted, was opened without its owner password, and its permissions leave out <see cref="PdfPermissions.CopyContent"/>.</exception>
     /// <exception cref="OperationCanceledException">Cancelled before the merge completed; nothing is returned.</exception>
     public static PdfDocument Merge(IEnumerable<PdfDocument> documents, CancellationToken cancellationToken) => Merge(documents, null, cancellationToken);
 
@@ -600,6 +602,7 @@ public sealed class PdfDocument : IDisposable
     /// <param name="documents">The documents whose pages to copy.</param>
     /// <param name="progress">Receives the pages merged so far out of all pages, once per document. May be null.</param>
     /// <param name="cancellationToken">Observed before each document and while its pages and their objects are copied.</param>
+    /// <exception cref="InvalidOperationException">A source does not permit copying its content: it is encrypted, was opened without its owner password, and its permissions leave out <see cref="PdfPermissions.CopyContent"/>.</exception>
     /// <exception cref="OperationCanceledException">Cancelled before the merge completed; nothing is returned.</exception>
     public static PdfDocument Merge(IEnumerable<PdfDocument> documents, IProgress<PdfProgress>? progress, CancellationToken cancellationToken = default)
     {
@@ -635,7 +638,11 @@ public sealed class PdfDocument : IDisposable
     /// <exception cref="PdfPasswordException">An input is encrypted and cannot be opened without a password.</exception>
     /// <exception cref="PdfLimitExceededException">An input reached a limit of <see cref="PdfLimits.Default"/>: it is too long, or decodes more data than its budget allows.</exception>
     /// <exception cref="NotSupportedException">An input is encrypted with a security handler other than the standard password one, or <paramref name="output"/> cannot be written.</exception>
-    /// <exception cref="InvalidOperationException">The inputs hold no page between them. Nothing is written to <paramref name="output"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The inputs hold no page between them, or an input does not permit copying its content: it
+    /// is encrypted, was opened without its owner password, and its permissions leave out
+    /// <see cref="PdfPermissions.CopyContent"/>. Nothing is written to <paramref name="output"/>.
+    /// </exception>
     /// <exception cref="OperationCanceledException">Cancelled; what reached <paramref name="output"/> is not a complete file.</exception>
     public static Task MergeAsync(IEnumerable<Stream> inputs, Stream output, CancellationToken cancellationToken = default) =>
         MergeAsync(inputs, output, null, null, cancellationToken);
@@ -695,8 +702,10 @@ public sealed class PdfDocument : IDisposable
     /// cannot be written.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The inputs hold no page between them, or the merged document cannot be saved under the
-    /// save options' <see cref="PdfSaveOptions.Conformance"/>. Nothing is written to <paramref name="output"/>.
+    /// The inputs hold no page between them, an input does not permit copying its content (it is
+    /// encrypted, the load options' password is not its owner password, and its permissions leave
+    /// out <see cref="PdfPermissions.CopyContent"/>), or the merged document cannot be saved under
+    /// the save options' <see cref="PdfSaveOptions.Conformance"/>. Nothing is written to <paramref name="output"/>.
     /// </exception>
     /// <exception cref="OperationCanceledException">Cancelled; what reached <paramref name="output"/> is not a complete file.</exception>
     public static async Task MergeAsync(IEnumerable<Stream> inputs, Stream output, PdfMergeOptions? options, IProgress<PdfProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -785,6 +794,7 @@ public sealed class PdfDocument : IDisposable
     /// <param name="count">How many pages to copy.</param>
     /// <param name="cancellationToken">Observed while the pages and their objects are copied.</param>
     /// <exception cref="ArgumentOutOfRangeException">The pages are not all in the document.</exception>
+    /// <exception cref="InvalidOperationException">This document does not permit copying its content: it is encrypted, was opened without its owner password, and its permissions leave out <see cref="PdfPermissions.CopyContent"/>.</exception>
     /// <exception cref="OperationCanceledException">Cancelled before the copy completed.</exception>
     public PdfDocument ExtractPages(int start, int count, CancellationToken cancellationToken = default)
     {
@@ -804,6 +814,7 @@ public sealed class PdfDocument : IDisposable
     /// <param name="range">The pages, by zero based index.</param>
     /// <param name="cancellationToken">Observed while the pages and their objects are copied.</param>
     /// <exception cref="ArgumentOutOfRangeException">The range is not within the document.</exception>
+    /// <exception cref="InvalidOperationException">This document does not permit copying its content: it is encrypted, was opened without its owner password, and its permissions leave out <see cref="PdfPermissions.CopyContent"/>.</exception>
     /// <exception cref="OperationCanceledException">Cancelled before the copy completed.</exception>
     public PdfDocument ExtractPages(Range range, CancellationToken cancellationToken = default)
     {
@@ -878,16 +889,19 @@ public sealed class PdfDocument : IDisposable
     /// }
     /// </code>
     /// </example>
+    /// <exception cref="InvalidOperationException">This document does not permit copying its content: it is encrypted, was opened without its owner password, and its permissions leave out <see cref="PdfPermissions.CopyContent"/>.</exception>
     public IEnumerable<PdfDocument> Split() => Split(null, CancellationToken.None);
 
     /// <summary>Returns one new document per page, as <see cref="Split()"/> does, stopping when cancelled.</summary>
     /// <param name="cancellationToken">Observed before each part and while its page is copied.</param>
+    /// <exception cref="InvalidOperationException">This document does not permit copying its content: it is encrypted, was opened without its owner password, and its permissions leave out <see cref="PdfPermissions.CopyContent"/>.</exception>
     /// <exception cref="OperationCanceledException">Cancelled; parts already returned stay the caller's to dispose.</exception>
     public IEnumerable<PdfDocument> Split(CancellationToken cancellationToken) => Split(null, cancellationToken);
 
     /// <summary>Returns one new document per page, as <see cref="Split()"/> does, reporting each part as it is made.</summary>
     /// <param name="progress">Receives the parts made so far out of the page count, as each is made. May be null.</param>
     /// <param name="cancellationToken">Observed before each part and while its page is copied.</param>
+    /// <exception cref="InvalidOperationException">This document does not permit copying its content: it is encrypted, was opened without its owner password, and its permissions leave out <see cref="PdfPermissions.CopyContent"/>.</exception>
     /// <exception cref="OperationCanceledException">Cancelled; parts already returned stay the caller's to dispose.</exception>
     public IEnumerable<PdfDocument> Split(IProgress<PdfProgress>? progress, CancellationToken cancellationToken = default)
     {
@@ -923,7 +937,11 @@ public sealed class PdfDocument : IDisposable
     /// <param name="options">Save options for every part; <see cref="PdfSaveOptions.Default"/> when null.</param>
     /// <param name="progress">Receives the parts written so far out of the page count, after each part. May be null.</param>
     /// <param name="cancellationToken">Observed before each part, while its page is copied and while it is saved.</param>
-    /// <exception cref="InvalidOperationException"><paramref name="createOutput"/> returned null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="createOutput"/> returned null, or this document does not permit copying its
+    /// content: it is encrypted, was opened without its owner password, and its permissions leave
+    /// out <see cref="PdfPermissions.CopyContent"/>.
+    /// </exception>
     /// <exception cref="OperationCanceledException">Cancelled; parts written before stay written.</exception>
     public int SplitTo(Func<int, Stream> createOutput, PdfSaveOptions? options = null, IProgress<PdfProgress>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -953,7 +971,11 @@ public sealed class PdfDocument : IDisposable
     /// <param name="options">Save options for every part; <see cref="PdfSaveOptions.Default"/> when null.</param>
     /// <param name="progress">Receives the parts written so far out of the page count, after each part. May be null.</param>
     /// <param name="cancellationToken">Observed before each part, while its page is copied and while it is saved.</param>
-    /// <exception cref="InvalidOperationException"><paramref name="createOutput"/> returned null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="createOutput"/> returned null, or this document does not permit copying its
+    /// content: it is encrypted, was opened without its owner password, and its permissions leave
+    /// out <see cref="PdfPermissions.CopyContent"/>.
+    /// </exception>
     /// <exception cref="OperationCanceledException">Cancelled; parts written before stay written.</exception>
     public async Task<int> SplitToAsync(Func<int, Stream> createOutput, PdfSaveOptions? options = null, IProgress<PdfProgress>? progress = null, CancellationToken cancellationToken = default)
     {

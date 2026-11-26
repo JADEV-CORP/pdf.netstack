@@ -121,6 +121,26 @@ public sealed class DocumentHardeningTests
     }
 
     [TestMethod]
+    public async Task MergeExtractAndSplitRefuseASourceThatForbidsCopying()
+    {
+        PdfDocument original = PdfDocument.Open(Pdf("A", "B"));
+        original.Security.Encrypt("user", "owner", PdfPermissions.Print);
+        byte[] locked = original.ToArray();
+        using PdfDocument asUser = PdfDocument.Open(locked, "user");
+        using var output = new MemoryStream();
+        var options = new PdfMergeOptions { LoadOptions = new PdfLoadOptions { Mode = PdfLoadMode.OnDemand, Password = "user" } };
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => PdfDocument.Merge([asUser]));
+        Assert.ThrowsExactly<InvalidOperationException>(() => asUser.ExtractPages(0, 1));
+        Assert.ThrowsExactly<InvalidOperationException>(() => asUser.Split().First());
+        Assert.ThrowsExactly<InvalidOperationException>(() => asUser.SplitTo(_ => new MemoryStream()));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => PdfDocument.MergeAsync([new MemoryStream(locked)], output, options));
+
+        Assert.AreEqual(0, output.Length);
+        Assert.HasCount(2, PdfDocument.Merge([PdfDocument.Open(locked, "owner")]).Pages);
+    }
+
+    [TestMethod]
     public void MergeChecksTheTokenBeforeItReadsTheSequence()
     {
         int pulled = 0;
