@@ -714,7 +714,8 @@ internal sealed partial class PageImporter
     /// Attribute objects are shared by every copy of the source that refers to them, so a renamed
     /// one goes on the element as a copy of its own, never written in place. Within a round, cells
     /// that share an attribute object or an array share its renamed copy too, as a copy for each
-    /// cell would cost cells times headers. Each header read is charged to the round's work.
+    /// cell would cost cells times headers, and cells that share a /C array search it once. Each
+    /// header, class name and class attribute object read is charged to the round's work.
     /// </remarks>
     private void RewriteHeaders(StructureCopy copy, CancellationToken ct)
     {
@@ -742,16 +743,12 @@ internal sealed partial class PageImporter
     private void OverrideClassHeaders(PdfDictionary element, PdfObject names, PdfDictionary classes, HeaderRewrite rewrite)
     {
         // /C holds a class name, or class names each optionally followed by a revision number.
-        PdfDictionary? attribute = null;
-        PdfNumber? revision = null;
-        PdfObject resolved = _target.Resolve(names) ?? PdfNull.Instance;
-        PdfArray list = resolved as PdfArray ?? PdfArray.Of(resolved);
-        for (int i = 0; i < list.Count && attribute is null; i++)
+        (PdfDictionary? attribute, PdfNumber? revision) = _target.Resolve(names) switch
         {
-            if (list[i] is not PdfName name) continue;
-            attribute = ClassHeaders(name.Value, classes, rewrite);
-            revision = i + 1 < list.Count ? list[i + 1] as PdfNumber : null;
-        }
+            PdfName name => (ClassHeaders(name.Value, classes, rewrite), null),
+            PdfArray list => ClassListHeaders(list, names is PdfReference, classes, rewrite),
+            _ => (null, null),
+        };
 
         if (attribute is null || _target.Resolve(attribute["O"]) is not PdfName owner) return;
         if (!rewrite.Overrides.TryGetValue(attribute, out PdfReference? reference))
@@ -791,7 +788,31 @@ internal sealed partial class PageImporter
         element.Set("A", items.Count == 1 ? reference : new PdfArray(items));
     }
 
-    /// <summary>The first attribute object of a class that gives /Headers, looked up once a round; null when it gives none.</summary>
+    /// <summary>
+    /// The first class of a /C array that gives /Headers, with the revision number that follows it.
+    /// An array held as an object, which the copies of a round share, is searched once a round;
+    /// each entry read is charged to the round's work. Nulls when none gives /Headers, or the work ran out.
+    /// </summary>
+    private (PdfDictionary? Attribute, PdfNumber? Revision) ClassListHeaders(PdfArray list, bool shared, PdfDictionary classes, HeaderRewrite rewrite)
+    {
+        if (shared && rewrite.ClassLists.TryGetValue(list, out (PdfDictionary?, PdfNumber?) known)) return known;
+        (PdfDictionary? Attribute, PdfNumber? Revision) found = (null, null);
+        for (int i = 0; i < list.Count && found.Attribute is null; i++)
+        {
+            if (!rewrite.Charge()) return (null, null);
+            if (list[i] is not PdfName name) continue;
+            found = (ClassHeaders(name.Value, classes, rewrite), i + 1 < list.Count ? list[i + 1] as PdfNumber : null);
+            if (rewrite.Refused) return (null, null);
+        }
+
+        if (shared) rewrite.ClassLists[list] = found;
+        return found;
+    }
+
+    /// <summary>
+    /// The first attribute object of a class that gives /Headers, looked up once a round, each
+    /// attribute object read charged to the round's work; null when it gives none, or the work ran out.
+    /// </summary>
     private PdfDictionary? ClassHeaders(string name, PdfDictionary classes, HeaderRewrite rewrite)
     {
         if (rewrite.Classes.TryGetValue(name, out PdfDictionary? known)) return known;
@@ -808,6 +829,7 @@ internal sealed partial class PageImporter
         PdfDictionary? found = null;
         foreach (PdfObject item in items)
         {
+            if (!rewrite.Charge()) return null;
             if (_target.ResolveDictionary(item) is PdfDictionary attribute && attribute.ContainsKey("Headers"))
             {
                 found = attribute;
@@ -959,6 +981,9 @@ internal sealed partial class PageImporter
 
         /// <summary>Class name to its first attribute object that gives /Headers.</summary>
         public Dictionary<string, PdfDictionary?> Classes { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>/C array held as an object to its first class that gives /Headers, with the revision number after it.</summary>
+        public Dictionary<PdfArray, (PdfDictionary? Attribute, PdfNumber? Revision)> ClassLists { get; } = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>Class attribute object to the override that elements using it get, null when it names no renamed ID.</summary>
         public Dictionary<PdfDictionary, PdfReference?> Overrides { get; } = new(ReferenceEqualityComparer.Instance);
