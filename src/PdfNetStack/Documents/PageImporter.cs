@@ -74,6 +74,9 @@ internal sealed partial class PageImporter
         try
         {
             foreach (List<int> round in Rounds(pages)) CopyRound(pages, round, numbers, firstCopies, result, targetWasEmpty, ct);
+
+            // The last objects copied may fire the token after the last look at it.
+            ct.ThrowIfCancellationRequested();
         }
         catch
         {
