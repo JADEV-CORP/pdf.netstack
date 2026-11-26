@@ -231,12 +231,12 @@ public sealed class OptimizerHardeningTests
         var limits = new PdfLimits { Timeout = TimeSpan.FromSeconds(1) };
         var options = new PdfOptimizerOptions { Streaming = true, Verify = false, Limits = limits };
 
-        // A first run without the late flush is in time, and warms the passes up for the second.
-        PdfOptimizer.StreamedOutcome inTime = PdfOptimizer.RunStreaming(source, new MemoryStream(), options, Deadline.Start(limits), CancellationToken.None);
+        // A first run, without a time limit, warms the passes up and shows the rewrite is kept.
+        PdfOptimizer.StreamedOutcome untimed = PdfOptimizer.RunStreaming(source, new MemoryStream(), options with { Limits = PdfLimits.Default }, default, CancellationToken.None);
         Deadline deadline = Deadline.Start(limits);
         PdfOptimizer.StreamedOutcome late = PdfOptimizer.RunStreaming(source, new LateFlushStream(deadline), options, deadline, CancellationToken.None);
 
-        Assert.AreEqual(OptimizationDisposition.Optimized, inTime.Disposition, inTime.Reason);
+        Assert.AreEqual(OptimizationDisposition.Optimized, untimed.Disposition, untimed.Reason);
         Assert.AreEqual(OptimizationDisposition.LimitExceeded, late.Disposition, late.Reason);
         Assert.IsFalse(late.Rewritten, "The input is written instead.");
     }

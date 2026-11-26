@@ -729,7 +729,7 @@ public static partial class PdfOptimizer
 
                 stats = stats with { ObjectsVerified = compared, Phases = timings with { Verify = phase.Elapsed } };
 
-                // Nor one whose proof finished past it.
+                // A proof that finished past the time limit does not deliver its rewrite either.
                 ct.ThrowIfCancellationRequested();
             }
 
