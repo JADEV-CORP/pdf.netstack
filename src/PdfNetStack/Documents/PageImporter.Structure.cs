@@ -364,7 +364,7 @@ internal sealed partial class PageImporter
         foreach ((int source, int target) in pages)
         {
             if (_source.Objects.TryGetValue(source, out PdfObject? page) && page is PdfDictionary d
-                && copy.ParentTreeValue(_source, d["StructParents"]) is PdfObject value && _target.Objects[target] is PdfDictionary pageCopy)
+                && ParentTreeValue(copy, d["StructParents"], ct) is PdfObject value && _target.Objects[target] is PdfDictionary pageCopy)
             {
                 entries.Add((next, value));
                 pageCopy.Set("StructParents", PdfNumber.FromInteger(next++));
@@ -378,7 +378,7 @@ internal sealed partial class PageImporter
             if (!_source.Objects.TryGetValue(source, out PdfObject? original)) continue;
             if (original is PdfDictionary annotation)
             {
-                if (copy.ParentTreeValue(_source, annotation["StructParent"]) is PdfObject value && _target.Objects[target] is PdfDictionary annotationCopy)
+                if (ParentTreeValue(copy, annotation["StructParent"], ct) is PdfObject value && _target.Objects[target] is PdfDictionary annotationCopy)
                 {
                     entries.Add((next, value));
                     annotationCopy.Set("StructParent", PdfNumber.FromInteger(next++));
@@ -391,7 +391,7 @@ internal sealed partial class PageImporter
             foreach (string key in XObjectStructureKeys)
             {
                 if (!stream.Dictionary.ContainsKey(key)) continue;
-                if (copy.ParentTreeValue(_source, stream.Dictionary[key]) is PdfObject value)
+                if (ParentTreeValue(copy, stream.Dictionary[key], ct) is PdfObject value)
                 {
                     entries.Add((next, value));
                     xobject.Dictionary.Set(key, PdfNumber.FromInteger(next++));
@@ -1068,38 +1068,63 @@ internal sealed partial class PageImporter
             return true;
         }
 
-        /// <summary>
-        /// The parent tree value for a copy whose source key is <paramref name="key"/>: for
-        /// content, an array of the copies of the elements its MCIDs belong to; for an
-        /// annotation or XObject, the copy of its element. Null when nothing it names was copied.
-        /// </summary>
-        public PdfObject? ParentTreeValue(PdfDocument source, PdfObject? key)
+        /// <summary>Parent tree arrays of the source mapped by this round, to their mapped copies (null when they name no copy).</summary>
+        public Dictionary<PdfArray, PdfObject?> ParentArrays { get; } = new(ReferenceEqualityComparer.Instance);
+    }
+
+    /// <summary>
+    /// The parent tree value for a copy whose source key is <paramref name="key"/>: for content,
+    /// an array of the copies of the elements its MCIDs belong to, with null where an element
+    /// stayed behind, so the MCIDs keep their places; for an annotation or XObject, the copy of its
+    /// element. Null when nothing it names was copied, or the round's work ran out.
+    /// </summary>
+    /// <remarks>
+    /// Keys can name one array, of an object of its own or reached twice. It is mapped once a
+    /// round, into one object the keys share, as mapping it for each would cost their product.
+    /// Each entry mapped is charged to the round's work.
+    /// </remarks>
+    private PdfObject? ParentTreeValue(StructureCopy copy, PdfObject? key, CancellationToken ct)
+    {
+        if (_source.Resolve(key) is not PdfNumber { IsInteger: true } k || k.IntegerValue is < 0 or > int.MaxValue) return null;
+        if (!copy.Index.ParentTree.TryGetValue((int)k.IntegerValue, out PdfObject? value)) return null;
+
+        // Content keys hold an array, often an object of its own; annotation and XObject keys hold an element.
+        if (_source.Resolve(value) is not PdfArray array)
         {
-            if (source.Resolve(key) is not PdfNumber { IsInteger: true } k || k.IntegerValue is < 0 or > int.MaxValue) return null;
-            if (!Index.ParentTree.TryGetValue((int)k.IntegerValue, out PdfObject? value)) return null;
-
-            // Content keys hold an array, often an object of its own; annotation and XObject keys hold an element.
-            if (source.Resolve(value) is not PdfArray array)
-            {
-                return value is PdfReference single && Map.TryGetValue(single.Number, out int element) ? new PdfReference(element, 0) : null;
-            }
-
-            var mapped = new PdfArray();
-            bool any = false;
-            foreach (PdfObject item in array)
-            {
-                if (item is PdfReference r && Map.TryGetValue(r.Number, out int copy))
-                {
-                    mapped.Add(new PdfReference(copy, 0));
-                    any = true;
-                }
-                else
-                {
-                    mapped.Add(PdfNull.Instance);
-                }
-            }
-
-            return any ? mapped : null;
+            return value is PdfReference single && copy.Map.TryGetValue(single.Number, out int element) ? new PdfReference(element, 0) : null;
         }
+
+        if (copy.ParentArrays.TryGetValue(array, out PdfObject? done))
+        {
+            // An array written in place reached again: one object for every later key, so the
+            // file does not repeat it.
+            if (done is PdfArray direct) copy.ParentArrays[array] = done = _target.AddObject(new PdfArray([.. direct.Items]));
+            return done;
+        }
+
+        var mapped = new PdfArray();
+        bool any = false;
+        foreach (PdfObject item in array)
+        {
+            if (!copy.Charge(ct))
+            {
+                _source.Budget.Diagnostics.Skipped(Compat.Format("A copy of the structure tree stopped after {0} children and references; the rest of its content goes untagged.", StructureIndex.MaxKids));
+                return null;
+            }
+
+            if (item is PdfReference r && copy.Map.TryGetValue(r.Number, out int element))
+            {
+                mapped.Add(new PdfReference(element, 0));
+                any = true;
+            }
+            else
+            {
+                mapped.Add(PdfNull.Instance);
+            }
+        }
+
+        PdfObject? result = !any ? null : value is PdfReference ? _target.AddObject(mapped) : mapped;
+        copy.ParentArrays[array] = result;
+        return result;
     }
 }

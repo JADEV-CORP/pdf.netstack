@@ -603,6 +603,42 @@ public sealed class StructureHardeningTests
     }
 
     [TestMethod]
+    public void PagesSharingOneParentTreeArrayAreGivenOneCopyOfIt()
+    {
+        const int Pages = 400;
+        const int Entries = 100_000;
+        var b = new PdfBuilder();
+        b.Set(1, "<</Type/Catalog/Pages 2 0 R/StructTreeRoot 20 0 R>>");
+        b.Set(2, "<</Type/Pages/Kids[" + string.Join(" ", Enumerable.Range(1000, Pages).Select(n => n + " 0 R")) + "]/Count " + Pages + ">>");
+        for (int i = 0; i < Pages; i++) b.Set(1000 + i, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/StructParents " + i + ">>");
+        b.Set(20, "<</Type/StructTreeRoot/K 21 0 R/ParentTree 30 0 R/ParentTreeNextKey " + Pages + ">>");
+        b.Set(21, "<</Type/StructElem/S/P/P 20 0 R/Pg 1000 0 R/K 0>>");
+
+        // Every page's key names one array, which names the paragraph again and again.
+        b.Set(30, "<</Nums[" + string.Join(" ", Enumerable.Range(0, Pages).Select(i => i + " 100 0 R")) + "]>>");
+        b.Set(100, "[" + string.Join(" ", Enumerable.Repeat("21 0 R", Entries)) + "]");
+
+        PdfDocument source = PdfDocument.Open(b.Build());
+        PdfDocument target = PdfDocument.Create();
+
+#if NET
+        long before = GC.GetAllocatedBytesForCurrentThread();
+#endif
+        target.Pages.Import(source.Pages);
+#if NET
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.IsLessThan(64L * 1024 * 1024, allocated, "a shared parent tree array is not mapped once per page");
+#endif
+        PdfDictionary tree = target.ResolveDictionary(target.ResolveDictionary(target.Catalog["StructTreeRoot"])!["ParentTree"])!;
+        var nums = (PdfArray)target.Resolve(tree["Nums"])!;
+        Assert.HasCount(2 * Pages, nums);
+        var mapped = (PdfArray)target.Resolve(nums[1])!;
+        Assert.HasCount(Entries, mapped);
+        for (int i = 3; i < nums.Count; i += 2) Assert.AreSame(mapped, target.Resolve(nums[i]), "the copies share one array, as the originals do");
+        Assert.AreSame(StructureImportTests.Element(target, "P"), target.ResolveDictionary(mapped[^1]), "the array names the copy");
+    }
+
+    [TestMethod]
     public void AKidsArrayThatContainsItselfThroughDirectElementsIsWalkedOnce()
     {
         var b = new PdfBuilder();
