@@ -346,7 +346,8 @@ public static partial class PdfOptimizer
     /// By default the source is read into memory. A file over <see cref="PdfOptimizerOptions.MaxInputBytes"/>
     /// or <see cref="PdfLimits.MaxInputBytes"/>, one that grows past them while it is read included,
     /// is copied to the destination unchanged and never held beyond one chunk past the limit. With
-    /// <see cref="PdfOptimizerOptions.Streaming"/> the source is read on demand, and the rewrite is written
+    /// <see cref="PdfOptimizerOptions.Streaming"/> the source is read on demand (one that cannot seek,
+    /// such as a named pipe, is first copied to a temporary file), and the rewrite is written
     /// to the destination's temporary file and proven there before it is moved into place; when it
     /// is not used, the source is copied there instead.
     /// </remarks>

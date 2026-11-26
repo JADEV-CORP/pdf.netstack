@@ -186,21 +186,41 @@ public static partial class PdfOptimizer
 
     /// <summary>
     /// Streaming mode for <see cref="OptimizeFileAsync"/>: the rewrite is written to the
-    /// destination's temporary file, proven there, and moved into place.
+    /// destination's temporary file, proven there, and moved into place. A source that cannot
+    /// seek, a named pipe, is first copied to a temporary file within the limits, as a
+    /// forward-only stream is.
     /// </summary>
     private static async Task<PdfOptimizationResult> OptimizeFileStreamingAsync(string source, string destination, PdfOptimizerOptions options, Deadline deadline, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
-        string? directory = Path.GetDirectoryName(destination);
-        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-        string temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
+        FileStream? spool = null;
+        string? temp = null;
         try
         {
+            // The caller's length check is only a shortcut: the file may have grown since, and a
+            // pipe has no length at all.
+            long cap = InputCap(options);
+            using (var time = new TimeLimit(deadline, ct))
+            {
+                bool tooLong = input.CanSeek && input.Length > cap;
+                if (!tooLong && !input.CanSeek)
+                {
+                    spool = TemporaryFile();
+                    tooLong = await SpoolAsync(input, spool, cap, time).ConfigureAwait(false);
+                }
+
+                if (tooLong) return await CopyOverLimitFileAsync(spool, input, destination, options, time, ct).ConfigureAwait(false);
+            }
+
+            if (spool is not null) await spool.FlushAsync(ct).ConfigureAwait(false);
+            string? directory = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
             PdfOptimizationResult result;
-            using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16))
             using (var candidate = new FileStream(temp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16))
             {
-                var from = new Source(input);
+                var from = new Source(spool ?? input);
                 StreamedOutcome outcome = RunStreaming(from, candidate, options, deadline, ct);
                 if (!outcome.Rewritten)
                 {
@@ -217,7 +237,8 @@ public static partial class PdfOptimizer
         }
         finally
         {
-            if (File.Exists(temp)) File.Delete(temp);
+            spool?.Dispose();
+            if (temp is not null && File.Exists(temp)) File.Delete(temp);
         }
     }
 

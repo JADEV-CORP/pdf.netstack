@@ -337,18 +337,9 @@ public sealed class OptimizerHardeningTests
         try
         {
             string destination = Path.Combine(directory, "out.pdf");
-            using (Process mkfifo = Process.Start(new ProcessStartInfo("mkfifo", "\"" + source + "\"") { UseShellExecute = false })!)
-            {
-                mkfifo.WaitForExit();
-                Assert.AreEqual(0, mkfifo.ExitCode);
-            }
-
+            MakeFifo(source);
             byte[] input = PaddedPdf(16 << 20);
-            writer = Task.Run(() =>
-            {
-                using var pipe = new FileStream(source, FileMode.Open, FileAccess.Write, FileShare.Read, 1);
-                pipe.Write(input, 0, input.Length);
-            });
+            writer = WriteToFifo(source, input);
             var options = new PdfOptimizerOptions { Limits = new PdfLimits { MaxInputBytes = 256 << 10 } };
 
 #if NET
@@ -369,8 +360,71 @@ public sealed class OptimizerHardeningTests
         }
         finally
         {
-            // A writer still waiting for a reader is let go before the folder is removed.
-            if (writer is { IsCompleted: false }) new FileStream(source, FileMode.Open, FileAccess.Read).Dispose();
+            ReleaseFifoWriter(source, writer);
+            Directory.Delete(directory, true);
+        }
+    }
+
+    /// <summary>Creates a named pipe at <paramref name="path"/>, which only Unix has in the file system.</summary>
+    private static void MakeFifo(string path)
+    {
+        using Process mkfifo = Process.Start(new ProcessStartInfo("mkfifo", "\"" + path + "\"") { UseShellExecute = false })!;
+        mkfifo.WaitForExit();
+        Assert.AreEqual(0, mkfifo.ExitCode);
+    }
+
+    /// <summary>Writes <paramref name="data"/> into the named pipe at <paramref name="path"/> once a reader opens it.</summary>
+    private static Task WriteToFifo(string path, byte[] data) => Task.Run(() =>
+    {
+        using var pipe = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read, 1);
+        pipe.Write(data, 0, data.Length);
+    });
+
+    /// <summary>
+    /// Lets a writer still waiting on the pipe go before its folder is removed. The reader that
+    /// releases it is opened in the background: opening one waits for good when the writer has
+    /// just gone, as it does when the call under test failed and closed its end.
+    /// </summary>
+    private static void ReleaseFifoWriter(string path, Task? writer)
+    {
+        if (writer is null || writer.IsCompleted) return;
+        _ = Task.Run(() =>
+        {
+            using var reader = new FileStream(path, FileMode.Open, FileAccess.Read);
+            reader.CopyTo(Stream.Null);
+        });
+        ((IAsyncResult)writer).AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task StreamingReadsAFileThatCannotSeek(bool overTheLimit)
+    {
+        // A named pipe cannot seek, so it cannot be read on demand where it is.
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) Assert.Inconclusive("Named pipes in the file system are Unix only.");
+        string directory = Path.Combine(Path.GetTempPath(), "pdfnetstack-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string source = Path.Combine(directory, "in.pdf");
+        Task? writer = null;
+        try
+        {
+            string destination = Path.Combine(directory, "out.pdf");
+            MakeFifo(source);
+            byte[] input = PaddedPdf(overTheLimit ? 1 << 20 : 64 << 10);
+            writer = WriteToFifo(source, input);
+            var options = new PdfOptimizerOptions { Streaming = true, MinSavingPercent = 0, Limits = new PdfLimits { MaxInputBytes = 256 << 10 } };
+            (byte[] expected, PdfOptimizationResult fromMemory) = PdfOptimizer.Optimize(input, options);
+
+            PdfOptimizationResult result = await PdfOptimizer.OptimizeFileAsync(source, destination, options);
+            await writer;
+
+            Assert.AreEqual(overTheLimit ? OptimizationDisposition.LimitExceeded : fromMemory.Disposition, result.Disposition, result.Reason);
+            CollectionAssert.AreEqual(expected, File.ReadAllBytes(destination));
+        }
+        finally
+        {
+            ReleaseFifoWriter(source, writer);
             Directory.Delete(directory, true);
         }
     }
