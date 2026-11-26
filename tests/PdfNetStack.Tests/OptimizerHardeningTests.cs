@@ -987,6 +987,40 @@ public sealed class OptimizerHardeningTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void UnfilteredStreamWaitsForTheBytesItHolds(bool contentKey)
+    {
+        // The gate has 1 MiB left; the stream claims one byte and holds 4 MiB as they are, which
+        // nothing decodes and so nothing measures before they are read.
+        const long decodeLimit = 64 << 20;
+        PdfBuilder b = PdfBuilder.Simple("x");
+        int raw = b.AddStream("/DL 1", new byte[4 << 20]);
+        b.Set(1, $"<</Type/Catalog/Pages 2 0 R/Raw {raw} 0 R>>");
+        PdfFile file = PdfFile.Open(b.Build(), decodeLimit);
+        StreamRecompressor.Work work = StreamRecompressor.Prepare(file, ObjectGraph.Collect(file, false, false, CancellationToken.None), RecompressionScope.All,
+            CompressionLevel.Fastest, false, true, false, null, null, decodeLimit, CancellationToken.None);
+        int stream = work.IndexOf(raw);
+        StreamRecompressor.MemoryGate.Share held = work.Gate.Enter((2 * decodeLimit) - (1 << 20), CancellationToken.None);
+        try
+        {
+            Task done = Task.Run(() =>
+            {
+                if (contentKey) work.ContentKey(stream, CancellationToken.None);
+                else work.Execute(stream, false, CancellationToken.None);
+            });
+            Assert.IsFalse(done.Wait(300), "The stream waits until its bytes fit.");
+            work.Gate.Exit(held);
+            held = default;
+            Assert.IsTrue(done.Wait(10_000));
+        }
+        finally
+        {
+            work.Gate.Exit(held);
+        }
+    }
+
+    [TestMethod]
     public void WithoutRecompressionAJpegKeepsItsBytes()
     {
         byte[] jpeg = JpegCodecTests.Fixture("photo-q95.jpg");
