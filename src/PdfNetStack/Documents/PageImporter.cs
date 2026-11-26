@@ -60,7 +60,7 @@ internal sealed partial class PageImporter
             firstCopies.TryAdd(pages[i].Number, numbers[i]);
         }
 
-        var result = new PdfPage[pages.Count];
+        var copies = new PdfDictionary[pages.Count];
         _newlyShared = [];
 
         // A document copying its own pages changes its tree with every call: read it again, as a
@@ -73,7 +73,7 @@ internal sealed partial class PageImporter
         TargetState structure = SaveStructureState();
         try
         {
-            foreach (List<int> round in Rounds(pages)) CopyRound(pages, round, numbers, firstCopies, result, targetWasEmpty, ct);
+            foreach (List<int> round in Rounds(pages)) CopyRound(pages, round, numbers, firstCopies, copies, targetWasEmpty, ct);
 
             // The last objects copied may fire the token after the last look at it.
             ct.ThrowIfCancellationRequested();
@@ -105,6 +105,10 @@ internal sealed partial class PageImporter
             _newlyShared = null;
         }
 
+        // Only now are the copies pages of the target. A rolled back call gives their numbers
+        // back, and an object that later takes one must not be taken for a page.
+        var result = new PdfPage[pages.Count];
+        for (int i = 0; i < pages.Count; i++) result[i] = new PdfPage(_target, numbers[i], copies[i]);
         return result;
     }
 
@@ -129,7 +133,7 @@ internal sealed partial class PageImporter
     }
 
     private void CopyRound(
-        List<PdfPage> pages, List<int> round, int[] numbers, Dictionary<int, int> firstCopies, PdfPage[] result, bool targetWasEmpty, CancellationToken ct)
+        List<PdfPage> pages, List<int> round, int[] numbers, Dictionary<int, int> firstCopies, PdfDictionary[] copies, bool targetWasEmpty, CancellationToken ct)
     {
         // The pages this round copies, which its structure elements tag, and where links to
         // pages go: a page of this round links to its own copy, any other to its first copy.
@@ -158,7 +162,7 @@ internal sealed partial class PageImporter
             }
 
             _target.Objects[numbers[i]] = copy;
-            result[i] = new PdfPage(_target, numbers[i], copy);
+            copies[i] = copy;
         }
 
         List<(int Target, string Key, PdfObject Value)> fixups = ImportFields(pageMap, batch, work);
