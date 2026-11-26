@@ -249,6 +249,31 @@ public sealed class TiffTests
         Assert.ThrowsExactly<FormatException>(() => PdfImage.Load(Tiled(100, 100, 256, 256, 1), 0, 65535));
     }
 
+    /// <summary>
+    /// The JPEG data of each strip or tile decodes at its own frame size, which nothing ties to the
+    /// strip: 512 strips of one row, all pointing at one 2048 by 2048 JPEG, decoded 6 GB from 19 KB.
+    /// The frames count together against the pixel limit.
+    /// </summary>
+    [TestMethod]
+    public void JpegFramesCountTogetherAgainstThePixelLimit()
+    {
+        // 61 by 45, gray.
+        byte[] jpeg = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Jpeg", "gray-baseline.jpg"));
+        byte[] Strips(int count)
+        {
+            int[] Each(int value) => Enumerable.Repeat(value, count).ToArray();
+            int end = Minimal(61, count, compression: 7, extra: [(273, Each(0)), (278, [1]), (279, Each(jpeg.Length))]).Length;
+            return [.. Minimal(61, count, compression: 7, extra: [(273, Each(end)), (278, [1]), (279, Each(jpeg.Length))]), .. jpeg];
+        }
+
+        // Four strips of one row, each decoding the whole frame: 10,980 pixels for a page of 244.
+        Assert.ThrowsExactly<FormatException>(() => PdfImage.Load(Strips(4), 0, 10_000));
+        Assert.AreEqual(4, PdfImage.Load(Strips(4), 0, 11_000).PixelHeight);
+
+        // Frames that match their strips, the last one cut short, fit a limit of the page's own 97 by 61.
+        Assert.AreEqual(61, PdfImage.Load(File.ReadAllBytes(Fixture("jpeg-strips.tif")), 0, 97 * 61).PixelHeight);
+    }
+
     [TestMethod]
     public void DamagedFilesDecodeOrFailCleanly()
     {
