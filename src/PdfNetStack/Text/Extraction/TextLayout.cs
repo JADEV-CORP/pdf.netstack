@@ -11,10 +11,15 @@ namespace PdfNetStack.Text.Extraction;
 /// </summary>
 /// <remarks>
 /// Every letter is measured in the frame of its own baseline, so rotated text and vertical writing
-/// read like ordinary lines. Columns of prose are read one after the other (see Blocks).
+/// read like ordinary lines. Columns of prose are read one after the other (see Blocks). The
+/// caller's check, its token and deadline, is called before each line and every few thousand
+/// letters of the passes over a direction, so a page at the letter limit stops in time too.
 /// </remarks>
 internal static class TextLayout
 {
+    /// <summary>Letters, boxes or line keys handled between two calls of the caller's check.</summary>
+    private const int CheckInterval = 4096;
+
     /// <summary>Directions within about 5 degrees are one direction.</summary>
     private const double SameDirection = 0.996;
 
@@ -27,11 +32,14 @@ internal static class TextLayout
     private const double WordGap = 0.15;
 
     /// <summary>Lines of words in reading order.</summary>
-    public static List<List<PdfWord>> Lines(IReadOnlyList<PdfLetter> letters)
+    /// <param name="letters">The page's letters in content order.</param>
+    /// <param name="check">Throws to stop the layout: the caller's token and deadline.</param>
+    public static List<List<PdfWord>> Lines(IReadOnlyList<PdfLetter> letters, Action check)
     {
         var lines = new List<List<PdfWord>>();
-        foreach (Item[] line in VisualLines(letters))
+        foreach (Item[] line in VisualLines(letters, check))
         {
+            check();
             var words = new List<PdfWord>();
             Words(line, words, null);
             if (words.Count > 0) lines.Add(words);
@@ -41,12 +49,15 @@ internal static class TextLayout
     }
 
     /// <summary>The text of a page: lines top to bottom, words separated by a space, lines by a line feed.</summary>
-    public static string Text(IReadOnlyList<PdfLetter> letters)
+    /// <param name="letters">The page's letters in content order.</param>
+    /// <param name="check">Throws to stop the layout: the caller's token and deadline.</param>
+    public static string Text(IReadOnlyList<PdfLetter> letters, Action check)
     {
         // The words of Lines, written straight into the text without a PdfWord for each.
         var sb = new StringBuilder();
-        foreach (Item[] line in VisualLines(letters))
+        foreach (Item[] line in VisualLines(letters, check))
         {
+            check();
             int mark = sb.Length;
             if (mark > 0) sb.Append('\n');
             int start = sb.Length;
@@ -58,7 +69,7 @@ internal static class TextLayout
     }
 
     /// <summary>The lines of every direction and block in reading order, each in visual order.</summary>
-    private static IEnumerable<Item[]> VisualLines(IReadOnlyList<PdfLetter> letters)
+    private static IEnumerable<Item[]> VisualLines(IReadOnlyList<PdfLetter> letters, Action check)
     {
         // The direction of each letter's text, needed by both the blocks and the words.
         var kinds = new Kind[letters.Count];
@@ -68,6 +79,7 @@ internal static class TextLayout
         var groups = new List<(PdfPoint Direction, List<int> Letters)>();
         for (int i = 0; i < letters.Count; i++)
         {
+            if (i % CheckInterval == 0) check();
             PdfPoint d = letters[i].Direction;
             int best = -1;
             double closest = double.MinValue;
@@ -88,9 +100,9 @@ internal static class TextLayout
 
         foreach ((PdfPoint direction, List<int> members) in groups)
         {
-            foreach (List<int> block in Blocks(letters, kinds, direction, members))
+            foreach (List<int> block in Blocks(letters, kinds, direction, members, check))
             {
-                foreach (Item[] line in GroupLines(letters, kinds, direction, block)) yield return line;
+                foreach (Item[] line in GroupLines(letters, kinds, direction, block, check)) yield return line;
             }
         }
     }
@@ -111,7 +123,7 @@ internal static class TextLayout
     /// keep reading row by row. Columns read left to right, right to left where the region's
     /// text mostly is.
     /// </summary>
-    private static List<List<int>> Blocks(IReadOnlyList<PdfLetter> letters, Kind[] kinds, PdfPoint d, List<int> members)
+    private static List<List<int>> Blocks(IReadOnlyList<PdfLetter> letters, Kind[] kinds, PdfPoint d, List<int> members, Action check)
     {
         // Letters that follow each other in content order on one baseline, at one size and with
         // no gap between them (a word, typically) make one box. A gap that small never reads as a
@@ -121,6 +133,7 @@ internal static class TextLayout
         var boxes = new List<Box>();
         for (int k = 0; k < members.Count; k++)
         {
+            if (k % CheckInterval == 0) check();
             int i = members[k];
             PdfLetter l = letters[i];
             double a = Dot(l.BaselineStart, d), b = Dot(l.BaselineEnd, d), v = Dot(l.BaselineStart, n), size = Math.Max(l.FontSize, 0.01);
@@ -141,7 +154,7 @@ internal static class TextLayout
         }
 
         var result = new List<List<int>>();
-        new Regions([.. boxes], members).Cut(0, boxes.Count, 0, result);
+        new Regions([.. boxes], members, check).Cut(0, boxes.Count, 0, result);
         return result;
     }
 
@@ -160,7 +173,7 @@ internal static class TextLayout
     /// distinct coordinates, and the lines of a block are sorted again. So sorts need not keep
     /// the previous order among equal keys.
     /// </remarks>
-    private sealed class Regions(Box[] boxes, List<int> members)
+    private sealed class Regions(Box[] boxes, List<int> members, Action check)
     {
         // Sort scratch: keys and positions are sorted together, then the boxes, which are large
         // to move, are moved once.
@@ -170,6 +183,8 @@ internal static class TextLayout
 
         public void Cut(int from, int to, int depth, List<List<int>> result)
         {
+            // Each cut sorts its region up to three times.
+            check();
             if (depth < MaxCutDepth && Chars(from, to) >= 2 * MinColumnLines * MinLettersPerLine)
             {
                 double em = Median(from, to);
@@ -329,7 +344,7 @@ internal static class TextLayout
     /// superscript joins its line rather than a heading just above it. Lines read from the top
     /// of the frame down, letters along the baseline.
     /// </summary>
-    private static List<Item[]> GroupLines(IReadOnlyList<PdfLetter> letters, Kind[] kinds, PdfPoint d, List<int> members)
+    private static List<Item[]> GroupLines(IReadOnlyList<PdfLetter> letters, Kind[] kinds, PdfPoint d, List<int> members, Action check)
     {
         var n = new PdfPoint(-d.Y, d.X);
         var items = new Item[members.Count];
@@ -354,8 +369,10 @@ internal static class TextLayout
         double bucket = keys.Count > 0 ? keys[0].Size : 1;
         var buckets = new Dictionary<long, List<Line>>();
         var lines = new List<Line>();
+        int looked = 0;
         foreach ((double size, double v) in keys)
         {
+            if (looked++ % CheckInterval == 0) check();
             long key = Key(v, bucket);
             Line? best = null;
             double bestScore = 0;
@@ -402,6 +419,7 @@ internal static class TextLayout
         var result = new List<Item[]>(lines.Count);
         foreach (Line line in lines)
         {
+            check();
             AlongBaseline(line.Items);
             result.Add(line.Items);
         }

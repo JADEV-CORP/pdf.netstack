@@ -122,9 +122,10 @@ internal abstract class ContentInterpreter
 
     /// <summary>
     /// Stops the call with <see cref="OperationCanceledException"/> or, past the time limit, a
-    /// <see cref="PdfLimitExceededException"/>. For loops inside one operator, which the walk's own checks do not reach.
+    /// <see cref="PdfLimitExceededException"/>. For loops inside one operator, which the walk's own
+    /// checks do not reach, and for work the call does on the walk's results afterwards.
     /// </summary>
-    protected void CheckLimits()
+    internal void CheckLimits()
     {
         Cancellation.ThrowIfCancellationRequested();
         _deadline.ThrowIfPassed(Document.Budget);

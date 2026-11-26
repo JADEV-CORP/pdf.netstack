@@ -6,6 +6,7 @@ using PdfNetStack.Drawing;
 using PdfNetStack.Imaging;
 using PdfNetStack.Objects;
 using PdfNetStack.Signing;
+using PdfNetStack.Text.Extraction;
 
 namespace PdfNetStack.Tests;
 
@@ -86,6 +87,44 @@ public sealed class CancellationTests
         Assert.AreEqual("Hello world", page.ExtractText(CancellationToken.None));
         CollectionAssert.AreEqual(page.GetWords().Select(w => w.Text).ToList(), page.GetWords(CancellationToken.None).Select(w => w.Text).ToList());
         Assert.HasCount(page.GetLetters().Count, page.GetLetters(CancellationToken.None));
+    }
+
+    /// <summary>One page of <paramref name="lines"/> lines of <paramref name="perLine"/> letters, each shown on its own.</summary>
+    private static PdfDocument ManyLines(int lines, int perLine)
+    {
+        var content = new StringBuilder("BT /F1 2 Tf 3 TL 72 700 Td ");
+        for (int l = 0; l < lines; l++)
+        {
+            for (int i = 0; i < perLine; i++) content.Append("(x) Tj ");
+            content.Append("T* ");
+        }
+
+        content.Append("ET");
+        var b = new PdfBuilder();
+        b.Set(1, "<</Type/Catalog/Pages 2 0 R>>");
+        b.Set(2, "<</Type/Pages/Kids[5 0 R]/Count 1>>");
+        b.Set(3, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>");
+        b.SetStream(4, "", Encoding.ASCII.GetBytes(content.ToString()));
+        b.Set(5, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 3 0 R>>>>/Contents 4 0 R>>");
+        return PdfDocument.Open(b.Build());
+    }
+
+    [TestMethod]
+    public void LayingOutTheLinesLooksAtTheCallersLimitsAsItGoes()
+    {
+        // One long line, then many short ones: most of the work is within a line, or between lines.
+        foreach (PdfDocument doc in new[] { ManyOperators(20_000), ManyLines(2_000, 3) })
+        {
+            IReadOnlyList<PdfLetter> letters = doc.Pages[0].GetLetters();
+            int lines = TextLayout.Lines(letters, () => { }).Count;
+            int checks = 0;
+
+            string text = TextLayout.Text(letters, () => checks++);
+
+            Assert.AreEqual(doc.Pages[0].ExtractText(), text);
+            Assert.IsGreaterThanOrEqualTo(Math.Max(lines, letters.Count / 4096), checks, $"{checks} checks for {letters.Count} letters in {lines} lines.");
+            Assert.ThrowsExactly<OperationCanceledException>(() => TextLayout.Lines(letters, () => throw new OperationCanceledException()));
+        }
     }
 
     [TestMethod]
