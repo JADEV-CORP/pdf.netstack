@@ -485,7 +485,7 @@ internal sealed class EquivalenceVerifier
             static bool Coded(DecodedStream d, ImageGeometry g) =>
                 d.PendingPredictor is null && (g.Filter is { } codec ? d.Remaining is [{ } only] && only.Name == codec : d.Remaining.Count == 0);
             if (!Coded(da, images.A) || !Coded(db, images.B)) return path + ": resampled image is not coded as its dictionary says";
-            string? failure = LossyImages.Verify(da.Data.Span, images.A, job.Globals.A, db.Data.Span, images.B, job.Globals.B, _allowance.MinSsim, _decodeLimit);
+            string? failure = LossyImages.Verify(da.Data.Span, images.A, job.Globals.A, db.Data.Span, images.B, job.Globals.B, _allowance.MinSsim, _decodeLimit, _a.Budget);
             return failure is null ? null : path + ": " + failure;
         }
 
