@@ -274,11 +274,10 @@ public static partial class PdfOptimizer
         {
             (sourceHash, byteRanges) = source.Scan(guard.Token);
         }
-        catch (OperationCanceledException ex) when (guard.TimedOut)
+        catch (OperationCanceledException ex) when (guard.Failure(ex) is { } failure)
         {
             // The input is all at hand, so it is written unchanged, without its hash.
-            (OptimizationDisposition disposition, string reason) = guard.Failure(ex)!.Value;
-            return new StreamedOutcome(disposition, false, reason, 0, null) { Diagnostics = guard.Diagnostics };
+            return new StreamedOutcome(failure.Disposition, false, failure.Reason, 0, null) { Diagnostics = guard.Diagnostics };
         }
 
         StreamedOutcome outcome = source.Length > options.MaxInputBytes
