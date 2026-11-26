@@ -47,7 +47,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install the render check
-        run: python -m pip install pypdfium2==5.13.0 numpy==2.2.2
+        run: python -m pip install --require-hashes -r tools/corpus-requirements.txt
 
       # The cache is keyed on the manifest, so a changed entry downloads again. Restore and save
       # are separate steps so a run that reports failures still keeps its downloads.
@@ -138,7 +138,7 @@ jobs:
 
       - name: Install the render check and the other optimizers
         run: |
-          python -m pip install pypdfium2==5.13.0 numpy==2.2.2
+          python -m pip install --require-hashes -r tools/corpus-requirements.txt
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mupdf-tools ghostscript clang zlib1g-dev
           curl -fsSL -o "$RUNNER_TEMP/qpdf.zip" "https://github.com/qpdf/qpdf/releases/download/v${QPDF_VERSION}/qpdf-${QPDF_VERSION}-bin-linux-x86_64.zip"

@@ -1,7 +1,7 @@
 """Runs the public benchmark corpus through PdfNetStack and writes a Markdown and a JSON report.
 
 Development tool only. Nothing in src/ depends on it.
-Requires: pip install pypdfium2 numpy, and the .NET 10 SDK.
+Requires: pip install --require-hashes -r tools/corpus-requirements.txt, and the .NET 10 SDK.
 
 Usage:
   python tools/fetch_corpus.py --cache artifacts/corpus/files

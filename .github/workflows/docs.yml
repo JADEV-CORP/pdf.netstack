@@ -75,7 +75,7 @@ jobs:
       - name: Install site and tool dependencies
         run: |
           npm ci
-          pip install -r scripts/requirements.txt
+          pip install --require-hashes -r scripts/requirements.txt
 
       - name: Run every code sample
         run: node scripts/run-samples.mjs
