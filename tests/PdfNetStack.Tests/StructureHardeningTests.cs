@@ -507,6 +507,44 @@ public sealed class StructureHardeningTests
     }
 
     [TestMethod]
+    public void ImportLooksAtTheTokenWhileItReadsThePages()
+    {
+        PdfDocument source = PdfDocument.Open(PdfBuilder.Simple("A", "B").Build());
+        PdfDocument target = PdfDocument.Create();
+
+        // No page to copy: cancelled all the same, and without the token the empty result.
+        Assert.ThrowsExactly<OperationCanceledException>(() => target.Pages.Import([], null, new CancellationToken(canceled: true)));
+        Assert.HasCount(0, target.Pages.Import([], null, CancellationToken.None));
+
+        // A sequence read lazily stops where the token fires, not at its end.
+        using var cancel = new CancellationTokenSource();
+        int read = 0;
+        IEnumerable<PdfPage> Pages()
+        {
+            for (int i = 0; i < 1000; i++)
+            {
+                read++;
+                if (i == 1) cancel.Cancel();
+                yield return source.Pages[i % 2];
+            }
+        }
+
+        Assert.ThrowsExactly<OperationCanceledException>(() => target.Pages.Import(Pages(), null, cancel.Token));
+        Assert.IsLessThan(10, read, "the sequence is not read to its end");
+        Assert.HasCount(0, target.Pages);
+    }
+
+    [TestMethod]
+    public void ImportRefusesANullPage()
+    {
+        PdfDocument source = PdfDocument.Open(PdfBuilder.Simple("A").Build());
+        PdfDocument target = PdfDocument.Create();
+
+        Assert.ThrowsExactly<ArgumentException>(() => target.Pages.Import([source.Pages[0], null!]));
+        Assert.HasCount(0, target.Pages);
+    }
+
+    [TestMethod]
     public void ElementsSharingOneKidsArrayAreReadOnce()
     {
         const int Elements = 4000;

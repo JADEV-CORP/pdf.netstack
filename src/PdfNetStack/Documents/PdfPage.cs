@@ -262,6 +262,15 @@ public sealed class PdfPageCollection : IReadOnlyList<PdfPage>
     /// <paramref name="index"/>. Links between pages copied in the same call keep working; links to
     /// pages that are not copied become empty. Returns the new pages.
     /// </summary>
+    /// <param name="pages">The pages to copy.</param>
+    /// <param name="index">Where to insert them; null appends.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="pages"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="pages"/> holds a null page.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative or past the last page.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// A page comes from another document that does not permit copying its content
+    /// (<see cref="PdfPermissions.CopyContent"/>) and was not opened with the owner password.
+    /// </exception>
     public IReadOnlyList<PdfPage> Import(IEnumerable<PdfPage> pages, int? index = null) => Import(pages, index, CancellationToken.None);
 
     /// <summary>
@@ -271,17 +280,33 @@ public sealed class PdfPageCollection : IReadOnlyList<PdfPage>
     /// <param name="pages">The pages to copy.</param>
     /// <param name="index">Where to insert them; null appends.</param>
     /// <param name="cancellationToken">
-    /// Observed while pages and the objects they use are copied. When it fires, no page is added
-    /// and the document's form and structure tree are as they were, and the objects copied so far
-    /// are removed. With pages from several documents, those are copied one document at a time,
-    /// and the form fields and structure elements of documents copied before the token fired
-    /// stay, tied to no page: discard the document then.
+    /// Observed while <paramref name="pages"/> is read, and while pages and the objects they use are
+    /// copied. When it fires, no page is added and the document's form and structure tree are as
+    /// they were, and the objects copied so far are removed. With pages from several documents,
+    /// those are copied one document at a time, and the form fields and structure elements of
+    /// documents copied before the token fired stay, tied to no page: discard the document then.
     /// </param>
-    /// <exception cref="OperationCanceledException">Cancelled before the pages were added.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="pages"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="pages"/> holds a null page.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative or past the last page.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// A page comes from another document that does not permit copying its content
+    /// (<see cref="PdfPermissions.CopyContent"/>) and was not opened with the owner password.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">Cancelled before the pages were added, even with no page to copy.</exception>
     public IReadOnlyList<PdfPage> Import(IEnumerable<PdfPage> pages, int? index, CancellationToken cancellationToken)
     {
         Compat.ThrowIfNull(pages, nameof(pages));
-        List<PdfPage> source = pages.ToList();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // The sequence may be lazy and long: each page read is a moment to stop.
+        var source = new List<PdfPage>();
+        foreach (PdfPage page in pages)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            source.Add(page ?? throw new ArgumentException("The pages to import hold a null page.", nameof(pages)));
+        }
+
         int at = index ?? _pages.Count;
         Compat.ThrowIfGreaterThan((uint)at, (uint)_pages.Count, nameof(index));
 
