@@ -31,21 +31,9 @@ internal static class Program
         {
             FuzzTarget target = FuzzTargets.Find(name) ?? throw new ArgumentException("Unknown target: " + name);
 
-            // Instrumented code needs the coverage map SharpFuzz sets up inside Run, so the warm up
-            // happens on the first input rather than before.
-            bool warm = false;
             Oracle.HangLimit = SharpFuzzHangLimit(args);
-            Fuzzer.LibFuzzer.Run(input =>
-            {
-                byte[] data = input.ToArray();
-                if (!warm)
-                {
-                    Oracle.WarmUp(target, data);
-                    warm = true;
-                }
-
-                Oracle.Check(target, data);
-            });
+            Action<byte[]> check = LibFuzzerCheck(target);
+            Fuzzer.LibFuzzer.Run(input => check(input.ToArray()));
             return 0;
         }
 
@@ -79,6 +67,27 @@ internal static class Program
     /// timeout, so the oracle keeps its limit and a hang is reported instead of blocking.
     /// </summary>
     internal static TimeSpan SharpFuzzHangLimit(string[] args) => args.Length == 0 ? Timeout.InfiniteTimeSpan : Oracle.HangLimit;
+
+    /// <summary>
+    /// What libFuzzer runs for each input: the oracle, after a warm up on the first nonempty input.
+    /// Instrumented code needs the coverage map SharpFuzz sets up inside its run, so the warm up
+    /// cannot happen before. libFuzzer starts with an empty input, which reaches none of the code
+    /// a real one loads: it is warmed up and checked alone, and the real warm up waits.
+    /// </summary>
+    internal static Action<byte[]> LibFuzzerCheck(FuzzTarget target)
+    {
+        bool warm = false;
+        return data =>
+        {
+            if (!warm)
+            {
+                Oracle.WarmUp(target, data.Length > 0 ? data : null);
+                warm = data.Length > 0;
+            }
+
+            Oracle.Check(target, data);
+        };
+    }
 
     /// <summary>Runs every file through the oracle and prints one line per finding, stopping at a hang.</summary>
     internal static int Replay(FuzzTarget target, string[] paths, TextWriter output)
