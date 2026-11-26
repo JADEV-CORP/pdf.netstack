@@ -520,6 +520,51 @@ public sealed class OptimizerTests
     }
 
     [TestMethod]
+    [DataRow("p", false)]
+    [DataRow("p", true)]
+    [DataRow("pdfaid", false)]
+    public void PdfA1MetadataUnderAnyPrefixStaysUnfiltered(string prefix, bool streaming)
+    {
+        // The identification schema is known by its namespace; the prefix is the packet's choice.
+        PdfBuilder b = PdfBuilder.Simple("metadata");
+        string xmp = "<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?><x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
+            + $"<rdf:Description rdf:about='' xmlns:{prefix}='http://www.aiim.org/pdfa/ns/id/'><{prefix}:part>1</{prefix}:part><{prefix}:conformance>B</{prefix}:conformance></rdf:Description>"
+            + string.Concat(Enumerable.Repeat("<rdf:Description rdf:about='' xmlns:dc='http://purl.org/dc/elements/1.1/'><dc:format>application/pdf</dc:format></rdf:Description>", 40))
+            + "</rdf:RDF></x:xmpmeta>" + new string(' ', 2000) + "<?xpacket end='w'?>";
+        int meta = b.AddStream("/Type/Metadata/Subtype/XML", Encoding.ASCII.GetBytes(xmp));
+        b.Set(1, $"<</Type/Catalog/Pages 2 0 R/Metadata {meta} 0 R>>");
+        byte[] input = b.Build();
+
+        (byte[] output, PdfOptimizationResult result) = Run(input, NoThreshold with { Streaming = streaming });
+
+        AssertOptimizedAndEquivalent(input, output, result);
+        Assert.IsTrue(PdfInspector.Inspect(input).IsPdfA1);
+        PdfFile file = Open(output);
+        var metadata = (PdfStream)file.Resolve(file.ResolveDictionary(file.Trailer["Root"])!["Metadata"])!;
+        Assert.IsNull(metadata.Dictionary["Filter"], "PDF/A-1 forbids a filter on metadata (ISO 19005-1, 6.7.2).");
+        Assert.AreEqual(-1, Compat.Latin1.GetString(output).IndexOf("/ObjStm", StringComparison.Ordinal));
+    }
+
+    private const string Rdf = "xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'";
+
+    [TestMethod]
+    [DataRow("<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF " + Rdf + "><rdf:Description xmlns:p='http://www.aiim.org/pdfa/ns/id/' p:part='1'/></rdf:RDF></x:xmpmeta>", true)]
+    [DataRow("<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF " + Rdf + " xmlns:p='http://www.aiim.org/pdfa/ns/id/'><rdf:Description><p:part> 1 </p:part></rdf:Description></rdf:RDF></x:xmpmeta>", true)]
+    [DataRow("<rdf:RDF " + Rdf + "><rdf:Description><part xmlns='http://www.aiim.org/pdfa/ns/id/'>1</part></rdf:Description></rdf:RDF>", true)]
+    [DataRow("<rdf:RDF " + Rdf + "><rdf:Description xmlns:pdfaid='http://example.com/' pdfaid:part='1'/></rdf:RDF>", true)]
+    [DataRow("<rdf:RDF><rdf:Description xmlns:p='http://www.aiim.org/pdfa/ns/id/' p:part='2'/></rdf:RDF>", false)]
+    [DataRow("<rdf:RDF " + Rdf + "><rdf:Description xmlns:p='http://www.aiim.org/pdfa/ns/id/'><p:part>2</p:part><p:conformance>B</p:conformance></rdf:Description></rdf:RDF>", false)]
+    [DataRow("<rdf:RDF " + Rdf + "><rdf:Description xmlns:q='http://example.com/' q:part='1' part='1'/></rdf:RDF>", false)]
+    [DataRow("<rdf:RDF " + Rdf + "><rdf:Description/></rdf:RDF>\0\0 trailing bytes", false)]
+    [DataRow("<rdf:RDF " + Rdf + "><rdf:Description xmlns:p='http://www.aiim.org/pdfa/ns/id/'><p:part><b/></p:part></rdf:Description></rdf:RDF>", null)]
+    [DataRow("<rdf:RDF " + Rdf + "><rdf:Description>", null)]
+    [DataRow("<!DOCTYPE x [<!ENTITY one '1'>]><x xmlns:p='http://www.aiim.org/pdfa/ns/id/' p:part='&one;'/>", null)]
+    public void PdfAPartIsFoundByItsNamespace(string xmp, bool? partOne)
+    {
+        Assert.AreEqual(partOne, XmpConformance.DeclaresPartOne(Encoding.UTF8.GetBytes(xmp)));
+    }
+
+    [TestMethod]
     public void BelowThresholdKeepsOriginalBytes()
     {
         byte[] input = PdfBuilder.Simple("x").Build();

@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 using PdfNetStack.Filters;
 using PdfNetStack.Objects;
 using PdfNetStack.Optimization;
@@ -1082,7 +1081,8 @@ public static partial class PdfOptimizer
         {
             using DecodedStream decoded = StreamCodec.Decode(metadata.Data, StreamCodec.GetFilters(metadata.Dictionary, file.Resolve),
                 DecodeDepth.Full, decodeLimit, file.Resolve, file.Budget);
-            return PdfAPartOne().IsMatch(Compat.Latin1.GetString(decoded.Data.Span));
+            // Unknown conformance (a packet that cannot be read) stays on the safe side too.
+            return XmpConformance.DeclaresPartOne(decoded.Data) ?? true;
         }
         catch (StreamDecodeException)
         {
@@ -1090,15 +1090,6 @@ public static partial class PdfOptimizer
             return true;
         }
     }
-
-#if NET8_0_OR_GREATER
-    [GeneratedRegex("""pdfaid:part\s*(=\s*["']\s*1\s*["']|>\s*1\s*<)""")]
-    private static partial Regex PdfAPartOne();
-#else
-    private static readonly Regex PdfAPartOneRegex = new("""pdfaid:part\s*(=\s*["']\s*1\s*["']|>\s*1\s*<)""", RegexOptions.CultureInvariant);
-
-    private static Regex PdfAPartOne() => PdfAPartOneRegex;
-#endif
 
     private static string Sha256Hex(ReadOnlySpan<byte> data) => Compat.ToHex(Compat.Sha256(data)).ToLowerInvariant();
 }
