@@ -210,6 +210,25 @@ public sealed class TiffTests
         Assert.AreEqual(1, PdfImage.GetPageCount(loop));
     }
 
+    /// <summary>
+    /// Sides read as 32 or 64 bit values multiply past long.MaxValue and wrap to a small or negative
+    /// area, which passed the size check: the array then sized from them was past what .NET allows.
+    /// </summary>
+    [TestMethod]
+    public void SidesWhoseAreaWrapsAreRefused()
+    {
+        Assert.ThrowsExactly<FormatException>(() => DecodedImage.CheckSize(1L << 32, 1L << 32, 1, "TIFF"));
+        Assert.ThrowsExactly<FormatException>(() => DecodedImage.CheckSize(long.MaxValue, 3, 1, "TIFF"));
+
+        // Two LONG sides of 4,294,967,295, with the strips their truncated size asks for.
+        Assert.ThrowsExactly<FormatException>(() => PdfImage.Load(Minimal(-1, -1, compression: 1, extra: [(273, Enumerable.Repeat(8, 9).ToArray()), (279, Enumerable.Repeat(1, 9).ToArray())])));
+
+        // A JPEG page whose second ImageWidth, a LONG8, replaces the first: 1.6e17 pixels by 61 rows.
+        byte[] found = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Fuzz", "image", "crash-225b850b5258eb05be3407c6ea69fdc1bca588ea"));
+        StringAssert.Contains(Assert.ThrowsExactly<FormatException>(() => PdfImage.Load(found, 0, 1L << 22)).Message, "too large");
+        StringAssert.Contains(Assert.ThrowsExactly<FormatException>(() => PdfImage.Load(found)).Message, "too large");
+    }
+
     [TestMethod]
     public void DamagedFilesDecodeOrFailCleanly()
     {

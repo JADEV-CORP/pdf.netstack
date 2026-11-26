@@ -60,7 +60,9 @@ internal sealed class DecodedImage
     /// <exception cref="FormatException">The size is out of range.</exception>
     public static void CheckSize(long width, long height, int bytesPerPixel, string format, long maxPixels = PngImage.MaxPixels)
     {
-        if (width <= 0 || height <= 0 || width * height > maxPixels || width * height * bytesPerPixel > Compat.MaxArrayLength)
+        // A quotient, not a product, for the area: two sides read as 32 or 64 bit values multiply
+        // past long.MaxValue and wrap to a small or negative area. Within maxPixels, the bytes cannot.
+        if (width <= 0 || height <= 0 || width > maxPixels / height || width * height * bytesPerPixel > Compat.MaxArrayLength)
         {
             throw new FormatException(format + " image size is invalid or too large.");
         }
