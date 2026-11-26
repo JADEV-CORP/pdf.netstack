@@ -192,7 +192,9 @@ internal static class StreamRecompressor
         // document of large images cannot multiply that by the number of threads. The process's
         // own budget bounds concurrent optimizations together (MemoryGate.ProcessBudget). What a
         // stream decodes to is only known by decoding it, so a stream is admitted for what its
-        // dictionary leads to expect and decoded no further than that (see Admitted).
+        // dictionary leads to expect and decoded no further than that (see Admitted). Its bytes
+        // as the file holds them are read whole first, whatever they decode to, so they are
+        // admitted on top.
         private readonly MemoryGate _gate;
 
         internal Work(List<PdfStream> streams, List<int> numbers, Plan?[] plans, Flate flate, bool imagePredictors, long decodeLimit, bool hashContent)
@@ -245,8 +247,9 @@ internal static class StreamRecompressor
             bool rejected;
             for (long admitted = Admitted(plan); ; admitted = Larger(admitted))
             {
-                // Its decoded data and two working copies, or what the lossy pass holds for an image.
-                MemoryGate.Share weight = _gate.Enter(plan.Image is { } image ? Math.Max(LossyImages.Footprint(image), 3 * admitted) : 3 * admitted, ct);
+                // Its bytes, then its decoded data and two working copies, or what the lossy pass holds for an image.
+                long work = plan.Image is { } image ? Math.Max(LossyImages.Footprint(image), 3 * admitted) : 3 * admitted;
+                MemoryGate.Share weight = _gate.Enter(Streams[i].EncodedLength + work, ct);
                 try
                 {
                     result = Recompress(Streams[i], plan, _flate, _imagePredictors, admitted, _decodeLimit, Budget,
@@ -343,8 +346,8 @@ internal static class StreamRecompressor
             if (_plans[i] is not { } plan) return null;
             for (long admitted = Admitted(plan); ; admitted = Larger(admitted))
             {
-                // Only the decoded data is held, a third of what the whole recompression takes.
-                MemoryGate.Share weight = _gate.Enter(admitted, ct);
+                // Only its bytes and the decoded data are held, less than the whole recompression takes.
+                MemoryGate.Share weight = _gate.Enter(Streams[i].EncodedLength + admitted, ct);
                 try
                 {
                     DecodedStream decoded;
@@ -531,8 +534,8 @@ internal static class StreamRecompressor
 
         /// <summary>
         /// Bytes the stream should decode to, from its dictionary (see <see cref="DecodedSize"/>).
-        /// A claim, not a bound: work on it holds about three times that, its decoded data and two
-        /// working copies.
+        /// A claim, not a bound: work on it holds the stream's bytes and about three times that,
+        /// its decoded data and two working copies.
         /// </summary>
         public long ExpectedDecoded { get; init; }
     }
@@ -640,7 +643,7 @@ internal static class StreamRecompressor
         return new Plan(resolved, probe.Length, layout, jpegPlan, imagePlan, images)
         {
             Bilevel = bilevel,
-            ExpectedDecoded = DecodedSize(file, d, layout, stream.EncodedLength, decodeLimit),
+            ExpectedDecoded = DecodedSize(file, d, layout, resolved, stream.EncodedLength, decodeLimit),
         };
     }
 
@@ -731,14 +734,16 @@ internal static class StreamRecompressor
     /// <summary>
     /// What a stream decodes to, as far as its dictionary tells before decoding: an image's
     /// samples with a PNG predictor's byte per row, or the length /DL states; otherwise four times
-    /// its encoded length, about what Flate achieves on content and fonts. Never more than the
+    /// its encoded length, about what Flate achieves on content and fonts. A stream with no filter
+    /// to decode is its own bytes, so it never counts as less than those. Never more than the
     /// decode limit. A file can state anything here, so this is an estimate, never trusted as a bound.
     /// </summary>
-    private static long DecodedSize(PdfFile file, PdfDictionary d, PredictorParams? layout, int encodedLength, long decodeLimit)
+    private static long DecodedSize(PdfFile file, PdfDictionary d, PredictorParams? layout, List<FilterSpec> filters, int encodedLength, long decodeLimit)
     {
         long size = layout is { RowBytes: > 0 } rows && IntOf(file, d["Height"]) is > 0 and var height
             ? (long)(rows.RowBytes + 1) * height
             : IntOf(file, d["DL"]) is > 0 and var stated ? stated : 4L * encodedLength;
+        if (filters.Count == 0 || !StreamCodec.IsDecodable(filters[0].Name)) size = Math.Max(size, encodedLength);
         return Math.Min(size, decodeLimit);
     }
 
