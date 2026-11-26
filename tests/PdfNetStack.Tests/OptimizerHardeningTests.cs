@@ -417,6 +417,7 @@ public sealed class OptimizerHardeningTests
     [DataRow(false, false)]
     [DataRow(false, true)]
     [DataRow(true, false)]
+    [DataRow(true, true)]
     public async Task OutputThatStallsWhileTheInputIsPassedOnEndsAtTheTimeLimit(bool streaming, bool seekable)
     {
         // Over the limit the input is passed on as it is read, after what a forward-only input had
@@ -428,6 +429,53 @@ public sealed class OptimizerHardeningTests
         PdfLimitExceededException e = await EndsAtTheTimeLimit(() => PdfOptimizer.OptimizeAsync(input, new StalledOutput(), options));
 
         Assert.AreEqual(PdfLimitKind.Timeout, e.Limit);
+    }
+
+    /// <summary>A memory stream that counts the bytes read from it, synchronously or not.</summary>
+    private sealed class CountingStream(byte[] data) : MemoryStream(data)
+    {
+        public long Served { get; private set; }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int n = base.Read(buffer, offset, count);
+            Served += n;
+            return n;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            Task.FromResult(Read(buffer, offset, count));
+
+#if NET
+        public override int Read(Span<byte> buffer)
+        {
+            int n = base.Read(buffer);
+            Served += n;
+            return n;
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(Read(buffer.Span));
+#endif
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task StreamingInputReadInPlaceOverTheLimitIsPassedOnWithoutAScan(bool optionLimit)
+    {
+        byte[] data = PaddedPdf(1 << 20);
+        var options = optionLimit
+            ? new PdfOptimizerOptions { Streaming = true, MaxInputBytes = 64 << 10 }
+            : new PdfOptimizerOptions { Streaming = true, Limits = new PdfLimits { MaxInputBytes = 64 << 10 } };
+        using var input = new CountingStream(data);
+        using var output = new MemoryStream();
+
+        PdfOptimizationResult result = await PdfOptimizer.OptimizeAsync(input, output, options);
+
+        Assert.AreEqual(optionLimit ? OptimizationDisposition.UnsupportedRetained : OptimizationDisposition.LimitExceeded, result.Disposition, result.Reason);
+        CollectionAssert.AreEqual(data, output.ToArray());
+        Assert.AreEqual(data.Length, input.Served, "The input is read once, as it is passed on.");
     }
 
     /// <summary>One page drawing a photograph, 320 by 240 pixels, as a JPEG at 72 dpi.</summary>

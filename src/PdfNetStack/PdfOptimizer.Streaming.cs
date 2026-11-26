@@ -139,26 +139,28 @@ public static partial class PdfOptimizer
         FileStream? spool = null;
         try
         {
-            if (!inPlace)
+            // Only as much as the limits allow is taken in. Past that the input is passed on as it
+            // comes, so an endless one never fills the disk, and one known to be too long, read in
+            // place or not, is not read first. Both end at the time limit, and an input not read in
+            // full by then is not drained to be written.
+            long cap = InputCap(options);
+            using (var time = new TimeLimit(deadline, ct))
             {
-                // Only as much as the limits allow is taken in. Past that the input is passed
-                // on as it comes, so an endless one never fills the disk. Both end at the time
-                // limit, and an input not read in full by then is not drained to be written.
-                long cap = InputCap(options);
-                spool = TemporaryFile();
-                using (var time = new TimeLimit(deadline, ct))
+                bool tooLong = input.CanSeek && input.Length - input.Position > cap;
+                if (!tooLong && !inPlace)
                 {
-                    bool tooLong = input.CanSeek && input.Length - input.Position > cap;
-                    if (!tooLong) tooLong = await SpoolAsync(input, spool, cap, time).ConfigureAwait(false);
-                    if (tooLong)
-                    {
-                        long length = await PassThroughAsync(spool, input, output, time).ConfigureAwait(false);
-                        return OverLimit(length, options, ct);
-                    }
+                    spool = TemporaryFile();
+                    tooLong = await SpoolAsync(input, spool, cap, time).ConfigureAwait(false);
                 }
 
-                await spool.FlushAsync(ct).ConfigureAwait(false);
+                if (tooLong)
+                {
+                    long length = await PassThroughAsync(spool, input, output, time).ConfigureAwait(false);
+                    return OverLimit(length, options, ct);
+                }
             }
+
+            if (spool is not null) await spool.FlushAsync(ct).ConfigureAwait(false);
 
             var source = new Source(spool ?? input);
             StreamedOutcome outcome;
