@@ -514,7 +514,7 @@ internal sealed partial class PageImporter
 
     /// <summary>
     /// Names of the source's role map or class map that the target already uses differently,
-    /// each with the first free name _2, _3 and so on. Role map entries that map to the same type
+    /// each with the first free name _2, _3 and so on. Role map entries that end at the same type
     /// are no conflict; a class name the target has is, as two attribute sets cannot be compared.
     /// </summary>
     private Dictionary<string, string> Renames(PdfDictionary sourceRoot, string mapKey, bool sameValueIsNoConflict)
@@ -524,17 +524,54 @@ internal sealed partial class PageImporter
         PdfDictionary? target = _target.Resolve(_target.ResolveDictionary(_target.Catalog["StructTreeRoot"])?[mapKey]) as PdfDictionary;
         if (target is null) return renames;
 
+        var sourceRoles = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var targetRoles = new Dictionary<string, string?>(StringComparer.Ordinal);
         for (int i = 0; i < source.Count; i++)
         {
-            (string name, PdfObject value) = source.EntryAt(i);
+            string name = source.EntryAt(i).Key;
             if (!target.ContainsKey(name)) continue;
-            if (sameValueIsNoConflict && _source.Resolve(value) is PdfName a && _target.Resolve(target[name]) is PdfName b && a.Value == b.Value) continue;
+
+            // Both maps may send the name to the same alias, which each maps to a different type.
+            if (sameValueIsNoConflict && MappedRole(_source, source, name, sourceRoles) is string a && a == MappedRole(_target, target, name, targetRoles)) continue;
             string unique = name;
             for (int n = 2; target.ContainsKey(unique) || source.ContainsKey(unique); n++) unique = name + "_" + n.ToString(System.Globalization.CultureInfo.InvariantCulture);
             renames[name] = unique;
         }
 
         return renames;
+    }
+
+    /// <summary>
+    /// The type a role map finally gives <paramref name="name"/>, following it from one entry to the
+    /// next (ISO 32000-1, 14.8.4): the first name the map has no entry for. Null when the entries
+    /// loop. Every name followed is kept in <paramref name="known"/>, so the names of a whole map
+    /// are followed once in all.
+    /// </summary>
+    private static string? MappedRole(PdfDocument doc, PdfDictionary map, string name, Dictionary<string, string?> known)
+    {
+        var followed = new HashSet<string>(StringComparer.Ordinal);
+        string current = name;
+        string? role;
+        while (true)
+        {
+            if (known.TryGetValue(current, out role)) break;
+            if (doc.Resolve(map[current]) is not PdfName next)
+            {
+                role = current;
+                break;
+            }
+
+            if (!followed.Add(current))
+            {
+                role = null;
+                break;
+            }
+
+            current = next.Value;
+        }
+
+        foreach (string step in followed) known[step] = role;
+        return role;
     }
 
     private static string Renamed(Dictionary<string, string>? renames, string name) => renames is not null && renames.TryGetValue(name, out string? to) ? to : name;
