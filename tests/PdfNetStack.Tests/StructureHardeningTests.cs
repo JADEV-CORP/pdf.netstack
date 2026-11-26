@@ -325,6 +325,24 @@ public sealed class StructureHardeningTests
     }
 
     [TestMethod]
+    public void ObjectsAddedAfterACancelledImportAreNotTakenForItsPages()
+    {
+        PdfDocument s = PdfDocument.Open(StructureImportTests.Tagged("S"));
+        var contents = (PdfStream)s.Objects[6];
+        s.Objects[6] = new PdfStream(contents.Dictionary, () => throw new OperationCanceledException(), 1);
+
+        PdfDocument target = PdfDocument.Create();
+        PdfPage page = target.Pages.Add(PdfRectangle.A4);
+        Assert.ThrowsExactly<OperationCanceledException>(() => target.Pages.Import(s.Pages));
+
+        // The field takes the numbers the cancelled call had given its pages.
+        target.Form.AddTextField(page, "name", 72, 72, 100, 20, "Ada");
+        PdfDocument back = PdfDocument.Open(target.ToArray(Plain));
+        Assert.HasCount(1, back.Pages);
+        Assert.AreEqual("Ada", (back.Form["name"] as PdfTextField)?.Text, "the field is saved");
+    }
+
+    [TestMethod]
     public void ATokenFiredByTheLastCopiedObjectStillCancelsTheImport()
     {
         // An untagged page: its contents are the last object copied, and fire the token as they are read.
