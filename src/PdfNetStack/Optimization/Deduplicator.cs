@@ -174,10 +174,11 @@ internal static class Deduplicator
 
         foreach (int rep in conflicting) ((PdfStream)file.GetObject(rep)).Dictionary.Remove("Name");
         return conflicting.Count;
-
-        static bool SameName(PdfObject? a, PdfObject? b) =>
-            (a is null or PdfNull) ? b is null or PdfNull : a is PdfName x && b is PdfName y && x.Value == y.Value;
     }
+
+    /// <summary>True when two copies of an XObject name it alike: both without a name, or with the same one.</summary>
+    internal static bool SameName(PdfObject? a, PdfObject? b) =>
+        (a is null or PdfNull) ? b is null or PdfNull : a is PdfName x && b is PdfName y && x.Value == y.Value;
 
     /// <summary>A copy of <paramref name="d"/> without <paramref name="keys"/> and, for an XObject when asked, its /Name.</summary>
     private static PdfDictionary Without(PdfDictionary d, HashSet<string> keys, bool xObjectName)

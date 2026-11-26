@@ -1,3 +1,4 @@
+using System.Globalization;
 using PdfNetStack.Content;
 using PdfNetStack.Filters;
 using PdfNetStack.Imaging;
@@ -40,6 +41,12 @@ internal sealed class EquivalenceVerifier
     private readonly List<StreamJob> _streams = new();
     private readonly Dictionary<(bool, int), byte[]?> _globals = new();
 
+    // Output XObjects found without the /Name their source has, each with the path that found it.
+    private readonly Dictionary<int, string> _unnamed = new();
+
+    // /Name is required in PDF 1.0 only, so an output at that version keeps every one.
+    private readonly bool _namesMayGo;
+
     private EquivalenceVerifier(PdfFile a, PdfFile b, VerificationRules rules, long decodeLimit, CancellationToken ct)
     {
         _a = a;
@@ -48,6 +55,8 @@ internal sealed class EquivalenceVerifier
         _ignoredSourceKeys = new HashSet<string>(rules.IgnoredSourceKeys, StringComparer.Ordinal);
         _decodeLimit = decodeLimit;
         _allowance = rules.Images;
+        _namesMayGo = rules.AllowXObjectNameRemoval
+            && decimal.TryParse(b.HeaderVersion, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal version) && version > 1.0m;
 
         // The source is analysed only once a difference needs it; most comparisons never do.
         _analysis = new Lazy<ContentAnalysis?>(() => Analyze(ct));
@@ -110,9 +119,11 @@ internal sealed class EquivalenceVerifier
             if ((++n & 1023) == 0) ct.ThrowIfCancellationRequested();
             (int a, int b, string path) = _pending.Dequeue();
             ObjectsCompared++;
-            string? d = CompareResolved(_a.GetObject(a), _b.GetObject(b), path, 0, a);
+            string? d = CompareResolved(_a.GetObject(a), _b.GetObject(b), path, 0, a, b);
             if (d is not null) return d;
         }
+
+        if (UnneededNameRemoval() is { } removed) return removed;
 
         // Filter parameters were resolved during the walk; stream content is compared in parallel.
         var jobs = _streams;
@@ -180,7 +191,8 @@ internal sealed class EquivalenceVerifier
     };
 
     /// <param name="numberA">Object number of <paramref name="a"/> when it is an indirect object, else -1.</param>
-    private string? CompareResolved(PdfObject? a, PdfObject? b, string path, int depth, int numberA = -1)
+    /// <param name="numberB">Object number of <paramref name="b"/> when it is an indirect object, else -1.</param>
+    private string? CompareResolved(PdfObject? a, PdfObject? b, string path, int depth, int numberA = -1, int numberB = -1)
     {
         a ??= PdfNull.Instance;
         b ??= PdfNull.Instance;
@@ -211,7 +223,7 @@ internal sealed class EquivalenceVerifier
             }
 
             case PdfDictionary aDict:
-                return b is PdfDictionary bDict ? CompareDictionaries(aDict, bDict, path, depth, -1) : path + ": dictionary vs other";
+                return b is PdfDictionary bDict ? CompareDictionaries(aDict, bDict, path, depth, -1, -1) : path + ": dictionary vs other";
             case PdfStream aStream:
             {
                 if (b is not PdfStream bStream) return path + ": stream vs other";
@@ -241,7 +253,7 @@ internal sealed class EquivalenceVerifier
                 // A JPEG 2000 image may leave /BitsPerComponent to its data; samples or a JPEG made from it state 8.
                 bool bitsMayAppear = images is { Item1.Coding: ImageCoding.Jpx, Item2.Coding: not ImageCoding.Jpx };
                 bool palette = images is { Item2.Palette: not null };
-                string? d = CompareDictionaries(aStream.Dictionary, bStream.Dictionary, path, depth, numberA, isStream: true, sizeMayChange: images is not null, bitsMayAppear: bitsMayAppear, paletteAppears: palette);
+                string? d = CompareDictionaries(aStream.Dictionary, bStream.Dictionary, path, depth, numberA, numberB, isStream: true, sizeMayChange: images is not null, bitsMayAppear: bitsMayAppear, paletteAppears: palette);
                 if (d is not null) return d;
 
                 // A palette stands for samples in the source's own color space.
@@ -313,9 +325,10 @@ internal sealed class EquivalenceVerifier
     }
 
     /// <param name="numberA">Object number of the source stream whose dictionary this is, else -1.</param>
+    /// <param name="numberB">Object number of the output stream whose dictionary this is, else -1.</param>
     /// <param name="bitsMayAppear">/BitsPerComponent 8 may be in the output only.</param>
     /// <param name="paletteAppears">The output is the source with a palette: its /ColorSpace and /BitsPerComponent are checked apart.</param>
-    private string? CompareDictionaries(PdfDictionary a, PdfDictionary b, string path, int depth, int numberA, bool isStream = false, bool sizeMayChange = false, bool bitsMayAppear = false, bool paletteAppears = false)
+    private string? CompareDictionaries(PdfDictionary a, PdfDictionary b, string path, int depth, int numberA, int numberB, bool isStream = false, bool sizeMayChange = false, bool bitsMayAppear = false, bool paletteAppears = false)
     {
         // A merged TrueType program has a new length; /Length1 describes the encoding of the data.
         bool mergedProgram = isStream && _rules.AllowFontMerging && numberA >= 0 && a["Length1"] is not null && _fontPrograms.Value.ContainsKey(numberA);
@@ -341,7 +354,13 @@ internal sealed class EquivalenceVerifier
             if (mergedProgram && key == "Length1") continue;
             if ((page || node) && Inheritable(key)) continue;
             if (_ignoredSourceKeys.Contains(key) && b[key] is null) continue;
-            if (isStream && key == "Name" && b[key] is null && _rules.AllowXObjectNameRemoval && Deduplicator.IsXObject(a)) continue;
+            if (isStream && key == "Name" && b[key] is null && _namesMayGo && numberB >= 0 && Deduplicator.IsXObject(a))
+            {
+                // Proven once the walk has mapped every source object (see UnneededNameRemoval).
+                _unnamed.TryAdd(numberB, path + "/Name");
+                continue;
+            }
+
             if (b[key] is null && _rules.AllowResourcePruning && Unused(a, key)) continue;
             string? d = Compare(a[key], b[key] ?? PdfNull.Instance, path + "/" + key, depth + 1);
             if (d is not null) return d;
@@ -356,6 +375,33 @@ internal sealed class EquivalenceVerifier
             if (a.ContainsKey(key)) continue;
             if (bitsMayAppear && key == "BitsPerComponent" && _b.Resolve(b[key]) is PdfNumber { IsInteger: true, IntegerValue: 8 }) continue;
             if (_b.Resolve(b[key]) is not PdfNull) return path + "/" + key + ": key only in output";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The first output XObject that lost its /Name where the deduplicator would not have removed
+    /// it: it removes the name only from an object that copies naming it differently were merged
+    /// into, so that no copy is left with another copy's name. Null when every removal is one of those.
+    /// </summary>
+    private string? UnneededNameRemoval()
+    {
+        if (_unnamed.Count == 0) return null;
+        var names = new Dictionary<int, List<PdfObject?>>();
+        foreach (KeyValuePair<int, int> pair in _aToB)
+        {
+            if (!_unnamed.ContainsKey(pair.Value) || _a.GetObject(pair.Key) is not PdfStream source) continue;
+            if (!names.TryGetValue(pair.Value, out List<PdfObject?>? copies)) names[pair.Value] = copies = [];
+            copies.Add(_a.Resolve(source.Dictionary["Name"]));
+        }
+
+        foreach (KeyValuePair<int, string> unnamed in _unnamed)
+        {
+            if (!names.TryGetValue(unnamed.Key, out List<PdfObject?>? copies) || copies.TrueForAll(name => Deduplicator.SameName(copies[0], name)))
+            {
+                return unnamed.Value + ": removed although no differently named copies were merged";
+            }
         }
 
         return null;

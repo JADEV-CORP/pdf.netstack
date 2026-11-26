@@ -427,6 +427,22 @@ public sealed class StructuralOptimizationTests
         return b.Build();
     }
 
+    /// <summary>The two pages of <see cref="TwoNamedImages"/> drawing one image object, as deduplication writes them.</summary>
+    private static byte[] OneSharedImage(string version, string name, string type = "/Type/XObject/Subtype/Image")
+    {
+        byte[] pixels = new byte[48 * 48 * 3];
+        new Random(11).NextBytes(pixels);
+        var b = new PdfBuilder { Version = version };
+        b.Set(1, "<</Type/Catalog/Pages 2 0 R>>");
+        b.Set(2, "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>");
+        b.Set(3, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Resources<</XObject<</Im1 5 0 R>>>>/Contents 7 0 R>>");
+        b.Set(4, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Resources<</XObject<</Im2 5 0 R>>>>/Contents 8 0 R>>");
+        b.SetStream(5, type + "/Width 48/Height 48/ColorSpace/DeviceRGB/BitsPerComponent 8" + name, pixels);
+        b.SetStream(7, "", "q 48 0 0 48 0 0 cm /Im1 Do Q"u8.ToArray());
+        b.SetStream(8, "", "q 48 0 0 48 0 0 cm /Im2 Do Q"u8.ToArray());
+        return b.Build();
+    }
+
     private static List<PdfStream> Images(byte[] pdf)
     {
         PdfFile file = Open(pdf);
@@ -479,16 +495,38 @@ public sealed class StructuralOptimizationTests
     public void OnlyAnXObjectMayLoseItsName()
     {
         byte[] input = TwoNamedImages("1.4", "/Name/Im1", "/Name/Im2");
-        string text = Compat.Latin1.GetString(input);
 
-        // An image that drops its /Name proves equal; a stream that is no XObject does not.
-        // Blanks of the same length keep the cross-reference offsets right.
-        byte[] unnamed = Compat.Latin1.GetBytes(text.Replace("/Name/Im2", "         "));
-        Assert.IsNull(PdfEquivalence.FindDifference(input, unnamed));
+        // Copies of an image named differently and merged prove equal without the name; a
+        // stream that is no XObject does not.
+        Assert.IsNull(PdfEquivalence.FindDifference(input, OneSharedImage("1.4", "")));
         byte[] notXObject = TwoNamedImages("1.4", "/Name/Im1", "/Name/Im2", type: "/Type/Other/Subtype/Image");
-        byte[] notXObjectUnnamed = Compat.Latin1.GetBytes(Compat.Latin1.GetString(notXObject).Replace("/Name/Im2", "         "));
-        Assert.IsNotNull(PdfEquivalence.FindDifference(notXObject, notXObjectUnnamed));
+        Assert.IsNotNull(PdfEquivalence.FindDifference(notXObject, OneSharedImage("1.4", "", type: "/Type/Other/Subtype/Image")));
+
+        // Blanks of the same length keep the cross-reference offsets right.
+        byte[] unnamed = Compat.Latin1.GetBytes(Compat.Latin1.GetString(input).Replace("/Name/Im2", "         "));
         Assert.IsNotNull(PdfEquivalence.FindDifference(unnamed, input), "A name may not appear.");
+    }
+
+    [TestMethod]
+    public void AnXObjectLosesItsNameOnlyInAMergeOfDifferentlyNamedCopies()
+    {
+        byte[] input = TwoNamedImages("1.4", "/Name/Im1", "/Name/Im2");
+        byte[] unnamed = Compat.Latin1.GetBytes(Compat.Latin1.GetString(input).Replace("/Name/Im2", "         "));
+
+        Assert.IsNotNull(PdfEquivalence.FindDifference(input, unnamed), "No copies were merged.");
+        Assert.IsNotNull(PdfEquivalence.FindDifference(TwoNamedImages("1.4", "/Name/Im1", "/Name/Im1"), OneSharedImage("1.4", "")), "Both copies named it alike.");
+        Assert.IsNotNull(PdfEquivalence.FindDifference(OneSharedImage("1.4", "/Name/Im1"), OneSharedImage("1.4", "")), "One object, nothing merged.");
+        Assert.IsNotNull(PdfEquivalence.FindDifference(input, OneSharedImage("1.4", "/Name/Im3")), "A name may not change.");
+    }
+
+    [TestMethod]
+    public void APdf10OutputKeepsEveryXObjectName()
+    {
+        // PDF 1.0 readers still use /Name, so not even differently named copies merged may lose it.
+        byte[] input = TwoNamedImages("1.0", "/Name/Im1", "/Name/Im2");
+
+        Assert.IsNotNull(PdfEquivalence.FindDifference(input, OneSharedImage("1.0", "")));
+        Assert.IsNull(PdfEquivalence.FindDifference(input, OneSharedImage("1.4", "")));
     }
 
     // --- Decoded content deduplication and font program merging ---------------------------
