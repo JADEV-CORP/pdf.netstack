@@ -229,6 +229,26 @@ public sealed class TiffTests
         StringAssert.Contains(Assert.ThrowsExactly<FormatException>(() => PdfImage.Load(found)).Message, "too large");
     }
 
+    /// <summary>
+    /// Tiles are decoded whole, padding past the page's edges included, and nothing ties their size
+    /// to the page's: a page one pixel wide in 65536 by 1024 tiles took 64 MiB a tile. Their area
+    /// counts against the pixel limit, as the page's does; a small page in one larger tile loads.
+    /// </summary>
+    [TestMethod]
+    public void TilesCountWholeAgainstThePixelLimit()
+    {
+        byte[] Tiled(int width, int height, int tileWidth, int tileLength, int tiles) => Minimal(width, height, compression: 32773, extra:
+            [(322, [tileWidth]), (323, [tileLength]), (324, Enumerable.Repeat(8, tiles).ToArray()), (325, Enumerable.Repeat(1, tiles).ToArray())]);
+
+        // One such tile for 1,024 pixels, and 4,096 of them, 256 GiB, for a page within 2^22 pixels.
+        Assert.ThrowsExactly<FormatException>(() => PdfImage.Load(Tiled(1, 1024, 65536, 1024, 1), 0, 1L << 22));
+        Assert.ThrowsExactly<FormatException>(() => PdfImage.Load(Tiled(1, 1 << 22, 65536, 1024, 4096), 0, 1L << 22));
+
+        // 100 by 100 in one 256 by 256 tile decodes 65,536 pixels.
+        Assert.AreEqual(100, PdfImage.Load(Tiled(100, 100, 256, 256, 1), 0, 65536).PixelWidth);
+        Assert.ThrowsExactly<FormatException>(() => PdfImage.Load(Tiled(100, 100, 256, 256, 1), 0, 65535));
+    }
+
     [TestMethod]
     public void DamagedFilesDecodeOrFailCleanly()
     {
