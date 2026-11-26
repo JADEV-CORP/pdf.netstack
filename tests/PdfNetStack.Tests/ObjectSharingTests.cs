@@ -31,7 +31,7 @@ public sealed class ObjectSharingTests
             sb.Append(Separators[random.Next(Separators.Length)]);
         }
 
-        return Encoding.Latin1.GetBytes(sb.ToString());
+        return Compat.Latin1.GetBytes(sb.ToString());
     }
 
     /// <summary>The parser's object reader before it peeked past numbers: every lookahead reads a token.</summary>
@@ -44,7 +44,7 @@ public sealed class ObjectSharingTests
         {
             case TokenKind.Number:
             {
-                string text = Encoding.Latin1.GetString(s[t.Start..t.End]);
+                string text = Compat.Latin1.GetString(s[t.Start..t.End]);
                 if (PdfParser.TryParseInteger(s[t.Start..t.End], out long n) && n >= 0 && n <= int.MaxValue)
                 {
                     int afterFirst = p.Position;
@@ -52,7 +52,7 @@ public sealed class ObjectSharingTests
                     p.Position = afterFirst;
                 }
 
-                return "num " + PdfNumber.Parse(Encoding.Latin1.GetBytes(text));
+                return "num " + PdfNumber.Parse(Compat.Latin1.GetBytes(text));
             }
 
             case TokenKind.Name:
@@ -116,7 +116,7 @@ public sealed class ObjectSharingTests
             case TokenKind.Keyword:
             {
                 ReadOnlySpan<byte> k = s[t.Start..t.End];
-                if (k.SequenceEqual("true"u8) || k.SequenceEqual("false"u8)) return "bool " + Encoding.Latin1.GetString(k);
+                if (k.SequenceEqual("true"u8) || k.SequenceEqual("false"u8)) return "bool " + Compat.Latin1.GetString(k);
                 if (k.SequenceEqual("null"u8)) return "null";
                 throw new PdfFormatException("keyword");
             }
@@ -166,7 +166,7 @@ public sealed class ObjectSharingTests
             var expected = Outcome(p => ReferenceParse(p), data);
             var parsed = Outcome(p => Describe(p.ParseObject()), data);
             var shared = Outcome(p => Describe(p.ParseObject()), data, names);
-            string text = Encoding.Latin1.GetString(data);
+            string text = Compat.Latin1.GetString(data);
             if (expected.Result == "fails")
             {
                 Assert.AreEqual("fails", parsed.Result, text);
@@ -207,7 +207,7 @@ public sealed class ObjectSharingTests
                 skipError = ex;
             }
 
-            string text = Encoding.Latin1.GetString(data);
+            string text = Compat.Latin1.GetString(data);
             Assert.AreEqual(readError is null, skipError is null, text);
             Assert.AreEqual(read.NestingExceeded, skipped.NestingExceeded, text);
             if (readError is not null) continue;
@@ -227,7 +227,7 @@ public sealed class ObjectSharingTests
             for (long limit = 0; limit <= needed; limit++)
             {
                 var expected = Limited(p => ReferenceParse(p), data, limit);
-                string text = Encoding.Latin1.GetString(data) + " limit " + limit;
+                string text = Compat.Latin1.GetString(data) + " limit " + limit;
                 Assert.AreEqual(expected, Limited(p => Describe(p.ParseObject()), data, limit), text);
                 Assert.AreEqual(expected.LimitReached, Limited(p => p.SkipObject().ToString(), data, limit).LimitReached, text);
             }

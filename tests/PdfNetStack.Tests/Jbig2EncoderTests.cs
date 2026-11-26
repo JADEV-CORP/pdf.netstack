@@ -38,7 +38,10 @@ public sealed class Jbig2EncoderTests
 
                     break;
                 case 2:
-                    random.NextBytes(row);
+                    // Through an array: .NET Framework has no NextBytes(Span<byte>).
+                    byte[] noise = new byte[stride];
+                    random.NextBytes(noise);
+                    noise.CopyTo(row);
                     break;
                 default:
                     // White, but for the padding bits, which the encoder must ignore.
@@ -94,7 +97,7 @@ public sealed class Jbig2EncoderTests
         foreach (byte fill in new byte[] { 0x00, 0xFF })
         {
             var rows = new byte[((2550 + 7) / 8) * 3300];
-            Array.Fill(rows, fill);
+            rows.AsSpan().Fill(fill);
             byte[] data = Jbig2Encoder.EncodeGeneric(rows, 2550, 3300, 1 << 20)!;
             Assert.IsLessThan(200, data.Length, "typical prediction codes a uniform page in a few bytes");
             Assert.IsTrue(SamePixels(rows, Jbig2Decoder.Decode(data, null, 2550, 3300), 2550, 3300));
@@ -147,7 +150,7 @@ public sealed class Jbig2EncoderTests
             {
                 string input = Path.Combine(folder, $"{width}.jb2"), output = Path.Combine(folder, $"{width}.pbm");
                 File.WriteAllBytes(input, Jbig2Encoder.EncodeGeneric(rows, width, height, 1 << 24)!);
-                using var process = Process.Start(new ProcessStartInfo(jbig2dec, ["-q", "-e", "-t", "pbm", "-o", output, input]) { RedirectStandardError = true })!;
+                using var process = Process.Start(new ProcessStartInfo(jbig2dec, $"-q -e -t pbm -o \"{output}\" \"{input}\"") { RedirectStandardError = true })!;
                 string errors = process.StandardError.ReadToEnd();
                 process.WaitForExit();
                 Assert.AreEqual(0, process.ExitCode, errors);
