@@ -37,9 +37,15 @@ const yaml = (s) => JSON.stringify(s);
 
 /** Plain text of a DocFX summary: no tags, no Markdown links, one line. */
 function plain(md) {
-  return md
-    .replace(/<xref href="([^"]+)"[^>]*><\/xref>/g, (_, uid) => shortName(decodeURIComponent(uid)))
-    .replace(/<\/?[a-z][^>]*>/g, '')
+  let text = md.replace(/<xref href="([^"]+)"[^>]*><\/xref>/g, (_, uid) => shortName(decodeURIComponent(uid)));
+
+  // Repeated until nothing changes, so removing one tag cannot join the pieces of another.
+  for (let previous = ''; previous !== text; ) {
+    previous = text;
+    text = text.replace(/<\/?[a-z][^>]*>/g, '');
+  }
+
+  return text
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\\([()[\]<>*_`#.\-!])/g, '$1')
     .replace(/\s+/g, ' ')
