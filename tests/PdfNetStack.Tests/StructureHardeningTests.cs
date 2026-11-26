@@ -695,6 +695,33 @@ public sealed class StructureHardeningTests
     }
 
     [TestMethod]
+    public void CellsSharingAClassListWithoutHeadersSearchItOnce()
+    {
+        // Every cell lists the same classes, none with /Headers. Imported again, the copy renames
+        // the table's ID, so the classes of each cell are searched for headers to follow it.
+        const int Cells = 32_000;
+        const int Classes = 32_000;
+        var b = new PdfBuilder();
+        b.Set(1, "<</Type/Catalog/Pages 2 0 R/StructTreeRoot 20 0 R>>");
+        b.Set(2, "<</Type/Pages/Kids[5 0 R]/Count 1>>");
+        b.Set(5, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>");
+        b.Set(20, "<</Type/StructTreeRoot/K 21 0 R/ParentTree 30 0 R/ClassMap<</Bold<</O/Layout/TextAlign/Center>>>>>>");
+        b.Set(21, "<</Type/StructElem/S/Table/P 20 0 R/ID(t1)/K[" + string.Join(" ", Enumerable.Range(100_000, Cells).Select(n => n + " 0 R")) + "]>>");
+        b.Set(30, "<</Nums[]>>");
+        b.Set(100, "[" + string.Join(" ", Enumerable.Range(0, Classes).Select(i => "/C" + i)) + "]");
+        for (int i = 0; i < Cells; i++) b.Set(100_000 + i, "<</Type/StructElem/S/TD/P 21 0 R/Pg 5 0 R/C 100 0 R/K 0>>");
+
+        PdfDocument source = PdfDocument.Open(b.Build());
+        PdfDocument target = PdfDocument.Create();
+        target.Pages.Import(source.Pages);
+
+        // Searched once per cell, the list would cost cells times classes.
+        Task import = Task.Run(() => target.Pages.Import(source.Pages));
+        Assert.IsTrue(import.Wait(TimeSpan.FromSeconds(10)), "the import finishes");
+        Assert.HasCount(2 * Cells, StructureImportTests.Elements(target).Where(e => e.GetName("S") == "TD"));
+    }
+
+    [TestMethod]
     public void ACellNamingItsHeaderThroughAClassFollowsTheRenamedHeader()
     {
         PdfDocument a = PdfDocument.Open(ClassAttributeTable("/C/Cell"));
