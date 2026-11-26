@@ -472,8 +472,31 @@ public sealed class DocumentHardeningTests
         var e = Assert.ThrowsExactly<PdfLimitExceededException>(() => PdfDocument.Open(path, options));
 
         Assert.AreEqual(PdfLimitKind.InputBytes, e.Limit);
+        AssertNoHandleOn(path);
         File.Delete(path);
-        Assert.IsFalse(File.Exists(path), "No handle is left on the file.");
+        Assert.IsFalse(File.Exists(path));
+    }
+
+    /// <summary>
+    /// Fails while a handle is open on <paramref name="path"/>. Deleting the file would only tell
+    /// on Windows: elsewhere an open file can be deleted. Opening it unshared tells everywhere:
+    /// Windows refuses it while any handle is open, and on Unix .NET locks the files it opens
+    /// with flock, shared for a reader, so an unshared open is refused while the reader is open.
+    /// </summary>
+    private static void AssertNoHandleOn(string path)
+    {
+        bool unlocked = (AppContext.TryGetSwitch("System.IO.DisableFileLocking", out bool off) && off)
+            || Environment.GetEnvironmentVariable("DOTNET_SYSTEM_IO_DISABLEFILELOCKING") is "1" or "true";
+        if (unlocked && !RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) Assert.Inconclusive("File locking is disabled, so an open handle cannot be seen here.");
+
+        try
+        {
+            new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+        }
+        catch (IOException ex)
+        {
+            Assert.Fail($"A handle is still open on the file: {ex.Message}");
+        }
     }
 
     /// <summary>A form of <paramref name="fields"/> text fields whose widgets name page <paramref name="pageOf"/> by /P and are on no page's /Annots.</summary>
