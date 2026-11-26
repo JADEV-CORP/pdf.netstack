@@ -41,11 +41,11 @@ public sealed class OnDemandMemoryTests
         return b.BuildWithXrefStream(packed);
     }
 
-    private static long Retained()
+    private static void Collect()
     {
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        return GC.GetTotalMemory(forceFullCollection: true);
+        GC.Collect();
     }
 
     private static PdfDictionary FontOf(PdfDocument doc, int page)
@@ -54,18 +54,21 @@ public sealed class OnDemandMemoryTests
         return (PdfDictionary)doc.Resolve(((PdfDictionary)resources["Font"]!)["F1"])!;
     }
 
-    /// <summary>Reads every page, releasing every <paramref name="every"/> pages (0 never); returns what the document keeps.</summary>
     /// <summary>
-    /// What a document read on demand keeps after reading every page: the heap with it, measured
-    /// before it is dropped, minus the heap right after. Garbage other tests left behind is
-    /// collected by the first measurement, not between the two.
+    /// Reads every page, releasing every <paramref name="every"/> pages (0 never). Returns the
+    /// objects the document keeps, those it released, and how many of the objects the pages parsed
+    /// for themselves are still alive once garbage is collected.
     /// </summary>
-    private static (long Bytes, int Objects, int Released) ReadAll(byte[] pdf, int every)
+    /// <remarks>
+    /// Counts and weak references, not the heap: the heap is the whole process's, and what other
+    /// tests' threads hold and free meanwhile moved it by more than the whole document.
+    /// </remarks>
+    private static (int Objects, int Released, int Alive) ReadAll(byte[] pdf, int every)
     {
-        (long with, int objects, int released, WeakReference weak) = Read(pdf, every);
-        long kept = with - Retained();
-        Assert.IsFalse(weak.IsAlive, "The document is collected once nothing holds it.");
-        return (kept, objects, released);
+        (int objects, int released, int alive, WeakReference doc) = Read(pdf, every);
+        Collect();
+        Assert.IsFalse(doc.IsAlive, "The document is collected once nothing holds it.");
+        return (objects, released, alive);
     }
 
     /// <summary>
@@ -73,41 +76,55 @@ public sealed class OnDemandMemoryTests
     /// (the JIT may keep temporaries inside a try region alive until the method returns).
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (long With, int Objects, int Released, WeakReference Weak) Read(byte[] pdf, int every)
+    private static (int Objects, int Released, int Alive, WeakReference Doc) Read(byte[] pdf, int every)
     {
         using var stream = new MemoryStream(pdf, writable: false);
         PdfDocument doc = PdfDocument.OpenOnDemand(stream);
+        var parsed = new List<WeakReference>();
         int released = 0;
         for (int i = 0; i < doc.Pages.Count; i++)
         {
             _ = doc.Pages[i].ExtractText();
+            Track(doc, i, parsed);
             if (every > 0 && i % every == every - 1) released += doc.ReleaseUnusedObjects();
         }
 
-        long with = Retained();
-        int objects = doc.CachedObjectCount;
-        return (with, objects, released, new WeakReference(doc));
+        Collect();
+        return (doc.CachedObjectCount, released, parsed.Count(w => w.IsAlive), new WeakReference(doc));
+    }
+
+    /// <summary>The objects a page parsed for itself, weakly: resources, font, descriptor and link.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Track(PdfDocument doc, int page, List<WeakReference> parsed)
+    {
+        PdfDictionary dict = doc.Pages[page].Dictionary;
+        PdfDictionary font = FontOf(doc, page);
+        parsed.Add(new WeakReference(doc.Resolve(dict["Resources"])));
+        parsed.Add(new WeakReference(font));
+        parsed.Add(new WeakReference(doc.Resolve(font["FontDescriptor"])));
+        parsed.Add(new WeakReference(doc.Resolve(((PdfArray)dict["Annots"]!)[0])));
     }
 
     [TestMethod]
-    [DoNotParallelize] // memory: other tests' objects would land in the measurement
+    [DoNotParallelize] // full collections: they would stall every test running beside it
     public void ReleasingKeepsMemoryFlatWhileReadingPageByPage()
     {
         const int pages = 300;
         byte[] pdf = LongDocument(pages);
-        _ = ReadAll(LongDocument(5), 0);
 
-        (long grown, int grownObjects, _) = ReadAll(pdf, 0);
-        (long flat, int flatObjects, int released) = ReadAll(pdf, 50);
-        TestContext.WriteLine($"{pages} pages, {pdf.Length:N0} bytes: without releasing {grown:N0} bytes and {grownObjects} objects kept; releasing every 50 pages {flat:N0} bytes and {flatObjects} objects kept, {released} released");
+        (int grownObjects, _, int grownAlive) = ReadAll(pdf, 0);
+        (int flatObjects, int released, int flatAlive) = ReadAll(pdf, 50);
+        TestContext.WriteLine($"{pages} pages: without releasing {grownObjects} objects kept, {grownAlive} of the pages' own alive; releasing every 50 pages {flatObjects} kept, {released} released, {flatAlive} alive");
 
         // Each page parses its resources, font, descriptor and link: they all stay.
         Assert.IsGreaterThanOrEqualTo(pages * 5, grownObjects);
+        Assert.AreEqual(pages * 4, grownAlive);
 
-        // Released, what stays is the page tree (the pages, held by the document) and what nothing frees.
+        // Released, what stays is the page tree (the pages, held by the document) and what nothing
+        // frees. Nothing else holds what was released: the collector frees all of it.
         Assert.IsLessThan(pages + 10, flatObjects);
         Assert.IsGreaterThanOrEqualTo(pages * 4, released);
-        Assert.IsLessThan(grown / 2, flat, $"kept {flat:N0} bytes releasing, {grown:N0} without");
+        Assert.AreEqual(0, flatAlive);
     }
 
     [TestMethod]
