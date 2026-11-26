@@ -57,7 +57,10 @@ internal static class TiffDecoder
     /// <exception cref="FormatException">The data is not a TIFF or has no page.</exception>
     public static int CountPages(byte[] data) => Directories(data).Count;
 
-    /// <param name="maxPixels">Ceiling for the page's area, at most <see cref="PngImage.MaxPixels"/>.</param>
+    /// <param name="maxPixels">
+    /// Ceiling for the page's area, at most <see cref="PngImage.MaxPixels"/>. Tiles count whole, with
+    /// their padding past the page.
+    /// </param>
     /// <exception cref="FormatException">The data is not a TIFF, or the page is missing, not readable or too large.</exception>
     public static TiffPage ReadPage(byte[] data, int index, long maxPixels = PngImage.MaxPixels)
     {
@@ -233,6 +236,10 @@ internal sealed class TiffPage
 
         _across = (Width + _chunkWidth - 1) / _chunkWidth;
         _down = (Height + _chunkHeight - 1) / _chunkHeight;
+
+        // Tiles are decoded whole, padding past the page's edges included, and nothing ties their
+        // size to the page's: their area counts against the limit, as the page's does.
+        if (_tiled && (long)_across * _chunkWidth * _down * _chunkHeight > maxPixels) throw new FormatException("TIFF tiles, with their padding past the page, are too large.");
         long chunks = (long)_across * _down * _planes;
         if (_offsets.Length < chunks) throw new FormatException("TIFF has fewer strips or tiles than its size needs.");
 
