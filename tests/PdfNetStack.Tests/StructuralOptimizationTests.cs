@@ -407,6 +407,67 @@ public sealed class StructuralOptimizationTests
         CollectionAssert.AreEqual(content, Compat.Latin1.GetBytes(Decoded(file, (PdfStream)file.Resolve(Page(file)["Contents"])!)));
     }
 
+    // --- Page trees that share nodes --------------------------------------------------------
+
+    /// <summary>
+    /// A page tree <paramref name="levels"/> deep whose every node lists the next one twice, so a
+    /// walk that follows each reference reaches its one page 2^levels times. The page uses /F1
+    /// of its resources and not /F2.
+    /// </summary>
+    private static byte[] DoublingPageTree(int levels)
+    {
+        var b = new PdfBuilder();
+        int page = 3 + levels;
+        b.Set(1, "<</Type/Catalog/Pages 3 0 R>>");
+        for (int i = 0; i < levels; i++) b.Set(3 + i, $"<</Type/Pages/Kids[{4 + i} 0 R {4 + i} 0 R]/Count 1>>");
+        b.Set(page, $"<</Type/Page/MediaBox[0 0 100 100]/Resources<</Font<</F1 2 0 R/F2 2 0 R>>>>/Contents {page + 1} 0 R>>");
+        b.Set(2, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>");
+        b.SetStream(page + 1, "", "BT /F1 12 Tf (x) Tj ET"u8.ToArray());
+        return b.Build();
+    }
+
+    [TestMethod]
+    public void APageTreeThatListsANodeTwiceIsWalkedOnce()
+    {
+        // 2^40 paths lead to the page; each node is walked once, not once a path.
+        const int Levels = 40;
+        PdfFile file = Open(DoublingPageTree(Levels));
+        using var cancel = new CancellationTokenSource();
+        ObjectGraph graph = ObjectGraph.Collect(file, false, false, CancellationToken.None);
+
+        Task<ContentAnalysis> running = Task.Run(() => ContentAnalysis.Run(file, graph.Order, [], 64 << 20, cancel.Token));
+        bool finished = running.Wait(TimeSpan.FromSeconds(10));
+        cancel.Cancel();
+
+        Assert.IsTrue(finished, "The analysis follows every path through the page tree.");
+        Assert.IsTrue(running.Result.Complete);
+        PdfDictionary fonts = Category(file, file.ResolveDictionary(file.GetObject(3 + Levels))!, "Font");
+        Assert.IsTrue(running.Result.PrunableCategories[fonts].SetEquals(["F1"]));
+    }
+
+    [TestMethod]
+    public void APageSharedByTwoNodesIsReadWithEachOnesResources()
+    {
+        // The page has no resources of its own and inherits those of whichever node leads to it.
+        var b = new PdfBuilder();
+        b.Set(1, "<</Type/Catalog/Pages 3 0 R>>");
+        b.Set(3, "<</Type/Pages/Kids[4 0 R 5 0 R]/Count 2>>");
+        b.Set(4, "<</Type/Pages/Kids[6 0 R]/Count 1/Resources<</Font<</F1 2 0 R/F2 2 0 R>>>>>>");
+        b.Set(5, "<</Type/Pages/Kids[6 0 R]/Count 1/Resources<</Font<</F1 2 0 R/F3 2 0 R>>>>>>");
+        b.Set(6, "<</Type/Page/MediaBox[0 0 100 100]/Contents 7 0 R>>");
+        b.Set(2, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>");
+        b.SetStream(7, "", "BT /F1 12 Tf (x) Tj ET"u8.ToArray());
+        PdfFile file = Open(b.Build());
+
+        ContentAnalysis analysis = ContentAnalysis.Run(file, ObjectGraph.Collect(file, false, false, CancellationToken.None).Order, [], 64 << 20, CancellationToken.None);
+
+        foreach (int node in new[] { 4, 5 })
+        {
+            PdfDictionary fonts = Category(file, file.ResolveDictionary(file.GetObject(node))!, "Font");
+            Assert.IsTrue(analysis.PrunableCategories[fonts].SetEquals(["F1"]), $"Node {node}");
+        }
+    }
+
     // --- Obsolete XObject names ----------------------------------------------------------------
 
     /// <summary>Two pages drawing the same image through two image objects named /Im1 and /Im2.</summary>

@@ -49,6 +49,9 @@ internal sealed class ContentAnalysis
     private readonly Dictionary<PdfDictionary, HashSet<int>> _codes = new();
     private readonly HashSet<PdfDictionary> _unreliableFonts = [];
     private readonly Dictionary<PdfDictionary, HashSet<PdfDictionary>> _fallbacks = new();
+
+    // Page tree nodes walked, with the resources they inherited, at the least depth reached.
+    private readonly Dictionary<(PdfDictionary Node, PdfDictionary? Inherited), int> _walked = new();
     private long _bytes;
     private long _operations;
     private bool _exhausted;
@@ -139,11 +142,22 @@ internal sealed class ContentAnalysis
         Summarize();
     }
 
+    /// <summary>
+    /// Walks a page tree node and what is below it. A walk depends only on the node, the resources
+    /// it inherits and its depth, so a node that /Kids lists more than once, on one level or on
+    /// several, is walked once with each set of resources it inherits, and again only when it is
+    /// reached higher up, where the depth limit cuts off less. <paramref name="path"/> holds the
+    /// nodes above, to stop at a loop.
+    /// </summary>
     private void WalkPageTree(PdfObject node, PdfDictionary? inherited, int depth, HashSet<PdfDictionary> path)
     {
+        _ct.ThrowIfCancellationRequested();
         if (_file.Resolve(node) is not PdfDictionary dict || depth > 64 || !path.Add(dict)) return;
         try
         {
+            if (_walked.TryGetValue((dict, inherited), out int walkedAt) && walkedAt <= depth) return;
+            _walked[(dict, inherited)] = depth;
+
             PdfObject? own = dict["Resources"];
             PdfDictionary? resources = inherited;
             if (own is not null && _file.Resolve(own) is PdfDictionary r)
