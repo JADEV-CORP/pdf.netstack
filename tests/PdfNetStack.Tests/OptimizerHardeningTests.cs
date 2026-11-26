@@ -571,6 +571,25 @@ public sealed class OptimizerHardeningTests
         Assert.AreEqual(OptimizationDisposition.LimitExceeded, result.Disposition, result.Reason);
     }
 
+    [TestMethod]
+    public void ARunThatEndedAtAnotherLimitIsNotATimeoutWhenTheTimerFiresAfter()
+    {
+        // A lossy pass ends at the pixel limit, and the timer fires before the run is looked at:
+        // the lossless rewrite must not stand in for it, as it would after a timeout.
+        var limits = new PdfLimits { Timeout = TimeSpan.FromMilliseconds(50) };
+        using var pixels = new PdfOptimizer.RunGuard(limits, 0, Deadline.Start(limits), CancellationToken.None);
+        using var time = new PdfOptimizer.RunGuard(limits, 0, Deadline.Start(limits), CancellationToken.None);
+
+        (OptimizationDisposition endedAtPixels, _) = pixels.Failure(new PdfLimitExceededException(PdfLimitKind.TotalImagePixels, "Too many pixels."))!.Value;
+        Assert.IsTrue(SpinWait.SpinUntil(() => pixels.Token.IsCancellationRequested && time.Token.IsCancellationRequested, TimeSpan.FromSeconds(10)));
+        (OptimizationDisposition endedAtTime, _) = time.Failure(new OperationCanceledException(time.Token))!.Value;
+
+        Assert.AreEqual(OptimizationDisposition.LimitExceeded, endedAtPixels);
+        Assert.IsFalse(pixels.TimedOut, "The run ended at the pixel limit.");
+        Assert.AreEqual(OptimizationDisposition.LimitExceeded, endedAtTime);
+        Assert.IsTrue(time.TimedOut, "The run ended at the time limit.");
+    }
+
     /// <summary>A one page file whose catalog also holds <paramref name="size"/> zeros in one Flate stream.</summary>
     private static byte[] ZerosPdf(int size)
     {

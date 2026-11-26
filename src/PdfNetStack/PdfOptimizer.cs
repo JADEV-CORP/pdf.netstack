@@ -743,8 +743,11 @@ public static partial class PdfOptimizer
         /// <summary>The caller's token, cancelled as well at the time limit.</summary>
         public CancellationToken Token => _time.Token;
 
-        /// <summary>The time limit ended the run, not the caller.</summary>
-        public bool TimedOut => _time.TimedOut;
+        /// <summary>
+        /// The time limit ended the run, not the caller. Set when <see cref="Failure"/> finds why
+        /// the run ended, so a timer that fires after a run ended otherwise does not change why.
+        /// </summary>
+        public bool TimedOut { get; private set; }
 
         public IReadOnlyList<PdfDiagnostic> Diagnostics => Budget.Diagnostics.Snapshot();
 
@@ -767,7 +770,8 @@ public static partial class PdfOptimizer
             if (Find<OutOfMemoryException>(ex) is not null || Find<AccessViolationException>(ex) is not null) return null;
             if (Find<OperationCanceledException>(ex) is not null)
             {
-                if (!TimedOut) return null;
+                if (!_time.TimedOut) return null;
+                TimedOut = true;
                 const string message = "The run ran past its time limit (PdfLimits.Timeout).";
                 Budget.Report(PdfLimitKind.Timeout, message);
                 return (OptimizationDisposition.LimitExceeded, message);
