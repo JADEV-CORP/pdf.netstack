@@ -658,7 +658,7 @@ public static partial class PdfOptimizer
             }
 
             // A rewrite that finished past the time limit is not delivered.
-            ct.ThrowIfCancellationRequested();
+            guard.ThrowIfStopped();
             timings = timings with { Write = phase.Elapsed };
             phase.Restart();
 
@@ -730,7 +730,7 @@ public static partial class PdfOptimizer
                 stats = stats with { ObjectsVerified = compared, Phases = timings with { Verify = phase.Elapsed } };
 
                 // A proof that finished past the time limit does not deliver its rewrite either.
-                ct.ThrowIfCancellationRequested();
+                guard.ThrowIfStopped();
             }
 
             string reason = Reason(options, recompressed);
@@ -773,6 +773,16 @@ public static partial class PdfOptimizer
 
         /// <summary>The caller's token, cancelled as well at the time limit.</summary>
         public CancellationToken Token => _time.Token;
+
+        /// <summary>
+        /// Throws when the caller cancelled or the time is up, by the clock as well as by the
+        /// timer, for the points where the run decides what to deliver.
+        /// </summary>
+        public void ThrowIfStopped()
+        {
+            _time.CancelIfPassed();
+            Token.ThrowIfCancellationRequested();
+        }
 
         /// <summary>
         /// The time limit ended the run, not the caller. Set when <see cref="Failure"/> finds why
@@ -870,6 +880,23 @@ public static partial class PdfOptimizer
 
         /// <summary>The deadline cancelled <see cref="Token"/>, not the caller.</summary>
         public bool TimedOut => _timer is { IsCancellationRequested: true } && !_caller.IsCancellationRequested;
+
+        /// <summary>
+        /// Cancels <see cref="Token"/> now when the deadline has passed. The timer's callback runs
+        /// on the thread pool, which a busy process can reach well after the deadline.
+        /// </summary>
+        public void CancelIfPassed()
+        {
+            if (_timer is null || !_deadline.Passed) return;
+            try
+            {
+                _timer.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Already ended.
+            }
+        }
 
         public void Dispose()
         {

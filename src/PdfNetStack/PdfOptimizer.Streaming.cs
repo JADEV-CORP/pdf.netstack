@@ -40,7 +40,8 @@ public static partial class PdfOptimizer
         public PdfFile Open(long decodeLimit, ResourceBudget budget) => _stream is null ? PdfFile.Open(_memory, decodeLimit, budget) : PdfFile.Open(_stream, decodeLimit, budget);
 
         /// <summary>The file's SHA-256, and how many signature /ByteRange keys it holds, from one read of the file.</summary>
-        public (string Hash, int ByteRanges) Scan(CancellationToken ct)
+        /// <param name="throwIfStopped">Called before each read: a slow source must not outlast the run.</param>
+        public (string Hash, int ByteRanges) Scan(Action throwIfStopped)
         {
             if (_stream is null) return (Sha256Hex(_memory.Span), UsageRights.CountByteRanges(_memory.Span));
 
@@ -52,7 +53,7 @@ public static partial class PdfOptimizer
             _stream.Position = 0;
             while (true)
             {
-                ct.ThrowIfCancellationRequested();
+                throwIfStopped();
                 int read = _stream.Read(buffer, carry, buffer.Length - carry);
                 if (read == 0) break;
                 hash.AppendData(buffer, carry, read);
@@ -272,7 +273,7 @@ public static partial class PdfOptimizer
         int byteRanges;
         try
         {
-            (sourceHash, byteRanges) = source.Scan(guard.Token);
+            (sourceHash, byteRanges) = source.Scan(guard.ThrowIfStopped);
         }
         catch (OperationCanceledException ex) when (guard.Failure(ex) is { } failure)
         {
@@ -511,7 +512,7 @@ public static partial class PdfOptimizer
 
             // A rewrite that finished past the time limit is not delivered, whether or not the
             // proof ran: the writer's last check comes before the end of the file is flushed.
-            ct.ThrowIfCancellationRequested();
+            guard.ThrowIfStopped();
             string reason = Reason(options, recompressed);
             if (usageRightsRemoved) reason += " Usage rights removed.";
             return new StreamedOutcome(OptimizationDisposition.Optimized, true, reason, pageCount, stats, candidateHash, candidateLength);
