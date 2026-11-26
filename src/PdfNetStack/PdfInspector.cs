@@ -59,18 +59,7 @@ public static class PdfInspector
         var budget = new ResourceBudget(limits, input.Length, new PdfDiagnostics());
         PdfFile file = PdfFile.Open(input, maxDecodedStreamBytes, budget);
         bool encrypted = file.Trailer["Encrypt"] is not null and not PdfNull;
-        ObjectGraph graph;
-        using (CancellationTokenSource? timer = deadline.NewTimer())
-        {
-            try
-            {
-                graph = ObjectGraph.Collect(file, stripThumbnails: false, stripPieceInfo: false, timer?.Token ?? CancellationToken.None);
-            }
-            catch (OperationCanceledException) when (timer is { IsCancellationRequested: true })
-            {
-                throw budget.Exceeded(PdfLimitKind.Timeout, "Inspecting the document ran past its time limit (PdfLimits.Timeout).");
-            }
-        }
+        ObjectGraph graph = WithinTime(ct => ObjectGraph.Collect(file, stripThumbnails: false, stripPieceInfo: false, ct));
 
         var kinds = new Dictionary<string, (int Count, long Bytes)>(StringComparer.Ordinal);
         var filters = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -92,7 +81,7 @@ public static class PdfInspector
             }
         }
 
-        int pages = PdfOptimizer.CountPages(file, budget.Diagnostics);
+        int pages = WithinTime(ct => PdfOptimizer.CountPages(file, budget.Diagnostics, ct));
         deadline.ThrowIfPassed(budget);
         if (file.WasReconstructed) budget.Diagnostics.Repaired("The cross-reference data was damaged; objects were found by scanning the file.");
         if (file.LengthsRepaired > 0) budget.Diagnostics.Repaired(Compat.Format("{0} stream length(s) were wrong and were corrected from the data.", file.LengthsRepaired));
@@ -119,6 +108,20 @@ public static class PdfInspector
         {
             Diagnostics = budget.Diagnostics.Snapshot(),
         };
+
+        // Walks of the file's structure take a token, which the deadline cancels.
+        T WithinTime<T>(Func<CancellationToken, T> walk)
+        {
+            using CancellationTokenSource? timer = deadline.NewTimer();
+            try
+            {
+                return walk(timer?.Token ?? CancellationToken.None);
+            }
+            catch (OperationCanceledException) when (timer is { IsCancellationRequested: true })
+            {
+                throw budget.Exceeded(PdfLimitKind.Timeout, "Inspecting the document ran past its time limit (PdfLimits.Timeout).");
+            }
+        }
     }
 
     private static string Classify(PdfFile file, PdfDictionary d)
