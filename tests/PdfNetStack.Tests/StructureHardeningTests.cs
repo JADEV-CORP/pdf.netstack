@@ -404,6 +404,45 @@ public sealed class StructureHardeningTests
     }
 
     [TestMethod]
+    public void ARoleMappedThroughAnAliasTheTargetMapsElsewhereKeepsTheSourcesType()
+    {
+        // Both maps send Heading to Alias, but the source's Alias is H1 and the target's H2.
+        PdfDocument target = PdfDocument.Open(StructureImportTests.Tagged("T", headingRole: "Alias/Alias/H2", id: "t1"));
+        PdfDocument source = PdfDocument.Open(StructureImportTests.Tagged("S", headingRole: "Alias/Alias/H1", id: "s1"));
+
+        target.Pages.Import(source.Pages);
+
+        PdfDocument saved = StructureImportTests.Saved(target);
+        StructureImportTests.CheckStructure(saved);
+        CollectionAssert.AreEqual(new[] { "H2", "H1" }, HeadingTypes(saved));
+    }
+
+    [TestMethod]
+    public void ARoleMappedToTheSameTypeThroughOtherAliasesKeepsItsName()
+    {
+        PdfDocument target = PdfDocument.Open(StructureImportTests.Tagged("T", headingRole: "H1", id: "t1"));
+        PdfDocument source = PdfDocument.Open(StructureImportTests.Tagged("S", headingRole: "Alias/Alias/H1", id: "s1"));
+
+        target.Pages.Import(source.Pages);
+
+        PdfDocument saved = StructureImportTests.Saved(target);
+        StructureImportTests.CheckStructure(saved);
+        CollectionAssert.AreEqual(new[] { "H1", "H1" }, HeadingTypes(saved));
+        Assert.IsTrue(StructureImportTests.Elements(saved).Where(e => e.GetName("S")!.StartsWith("Heading", StringComparison.Ordinal)).All(e => e.GetName("S") == "Heading"), "an equivalent mapping is shared");
+    }
+
+    /// <summary>The standard type each custom Heading element maps to, through the role map, in tree order.</summary>
+    private static string[] HeadingTypes(PdfDocument doc)
+    {
+        PdfDictionary roleMap = doc.ResolveDictionary(doc.ResolveDictionary(doc.Catalog["StructTreeRoot"])!["RoleMap"])!;
+        return [.. StructureImportTests.Elements(doc).Select(e => e.GetName("S")!).Where(s => s.StartsWith("Heading", StringComparison.Ordinal)).Select(role =>
+        {
+            for (int i = 0; i < 8 && roleMap.GetName(role) is string next; i++) role = next;
+            return role;
+        })];
+    }
+
+    [TestMethod]
     public void ACancelledImportLeavesNoCopiedObjectsInTheTarget()
     {
         PdfDocument s = PdfDocument.Open(StructureImportTests.Tagged("S"));
