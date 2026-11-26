@@ -290,10 +290,12 @@ internal static class LossyImages
 
     /// <summary>
     /// The lossy candidates for an image, gated. <paramref name="data"/> is the image after its
-    /// general filters: samples, or the coded image.
+    /// general filters: samples, or the coded image. The caller has charged the source's pixels;
+    /// a JPEG candidate decoded for the gate is charged to <paramref name="budget"/>.
     /// </summary>
     /// <param name="rejected">Set when a candidate failed the perceptual gate.</param>
-    public static List<LossyCandidate> Candidates(ReadOnlySpan<byte> data, ImagePlan plan, ImageSettings settings, Flate level, bool imagePredictors, long decodeLimit, out bool rejected)
+    /// <exception cref="PdfLimitExceededException">The document's images have decoded their pixel budget.</exception>
+    public static List<LossyCandidate> Candidates(ReadOnlySpan<byte> data, ImagePlan plan, ImageSettings settings, Flate level, bool imagePredictors, long decodeLimit, ResourceBudget? budget, out bool rejected)
     {
         if (plan.Bits == 1) return BilevelCandidates(data, plan, level, decodeLimit, out rejected);
 
@@ -326,7 +328,7 @@ internal static class LossyImages
             byte[]? jpeg = EncodeJpeg(reference, q, subsample, settings.Progressive);
             if (jpeg is not null)
             {
-                if (!Passes(reference, jpeg, plan.Components, settings.MinSsim, decodeLimit))
+                if (!Passes(reference, jpeg, plan.Components, settings.MinSsim, decodeLimit, budget))
                 {
                     rejected = true;
                 }
@@ -481,14 +483,18 @@ internal static class LossyImages
     /// <summary>
     /// True when the decoded <paramref name="jpeg"/> keeps the proof's color and coarse scale
     /// bounds against <paramref name="reference"/>, and with a gate its SSIM is at least the gate.
-    /// The proof checks the same again, so a candidate that would fail it is never chosen.
+    /// The proof checks the same again, so a candidate that would fail it is never chosen. The
+    /// decode is charged to <paramref name="budget"/> at the reference's size, which bounds it.
     /// </summary>
-    public static bool Passes(Raster reference, ReadOnlySpan<byte> jpeg, int components, double? gate, long decodeLimit)
+    /// <exception cref="PdfLimitExceededException">The document's images have decoded their pixel budget.</exception>
+    public static bool Passes(Raster reference, ReadOnlySpan<byte> jpeg, int components, double? gate, long decodeLimit, ResourceBudget? budget)
     {
+        long pixels = (long)reference.Width * reference.Height;
+        budget?.ChargeImagePixels(pixels);
         Raster decoded;
         try
         {
-            decoded = JpegDecoder.Decode(jpeg, null, decodeLimit);
+            decoded = JpegDecoder.Decode(jpeg, null, decodeLimit, pixels);
         }
         catch (JpegFormatException)
         {
@@ -594,14 +600,17 @@ internal static class LossyImages
     /// luminance SSIM at least <paramref name="gate"/> against the source resampled to the new size.
     /// Without a gate the floor is <see cref="StructuralFloor"/>, which only catches broken output.
     /// A bilevel image must stay bilevel; its reference is the reduction of the source by
-    /// <see cref="BilevelResampler"/>, as the Lanczos resample is for other images.
+    /// <see cref="BilevelResampler"/>, as the Lanczos resample is for other images. Each side is
+    /// charged to <paramref name="budget"/> at its dictionary's size before it is decoded, and
+    /// decoded no larger than that.
     /// </summary>
     /// <param name="source">The source image after its general filters: samples, or the coded image.</param>
     /// <param name="output">The output image after its general filters.</param>
     /// <param name="globalsA">The source's decoded JBIG2Globals, if any.</param>
     /// <param name="globalsB">The output's decoded JBIG2Globals, if any.</param>
     /// <returns>Null when the proof holds, otherwise the reason it does not.</returns>
-    public static string? Verify(ReadOnlySpan<byte> source, ImageGeometry a, byte[]? globalsA, ReadOnlySpan<byte> output, ImageGeometry b, byte[]? globalsB, double? gate, long decodeLimit)
+    /// <exception cref="PdfLimitExceededException">The document's images have decoded their pixel budget.</exception>
+    public static string? Verify(ReadOnlySpan<byte> source, ImageGeometry a, byte[]? globalsA, ReadOnlySpan<byte> output, ImageGeometry b, byte[]? globalsB, double? gate, long decodeLimit, ResourceBudget? budget)
     {
         if (a.Components != b.Components) return "resampled image changed its components";
         if (a.Bits != b.Bits) return "resampled image changed its bit depth";
@@ -611,12 +620,12 @@ internal static class LossyImages
         Raster? reference, after;
         if (a.Bits == 1)
         {
-            (reference, after) = DecodeBilevel(source, a, globalsA, output, b, globalsB, decodeLimit);
+            (reference, after) = DecodeBilevel(source, a, globalsA, output, b, globalsB, decodeLimit, budget);
         }
         else
         {
-            Raster? before = Decode(source, a, decodeLimit);
-            after = Decode(output, b, decodeLimit);
+            Raster? before = Decode(source, a, decodeLimit, budget);
+            after = Decode(output, b, decodeLimit, budget);
             reference = before is null || after is null ? before
                 : after.Width == before.Width && after.Height == before.Height ? before : Resampler.Downsample(before, after.Width, after.Height);
         }
@@ -639,9 +648,11 @@ internal static class LossyImages
     /// output, both as 8 bit gray (255 for a 1 bit). The reference is null when the source does
     /// not decode, the output when it does not.
     /// </summary>
-    private static (Raster? Reference, Raster? Output) DecodeBilevel(ReadOnlySpan<byte> source, ImageGeometry a, byte[]? globalsA, ReadOnlySpan<byte> output, ImageGeometry b, byte[]? globalsB, long decodeLimit)
+    private static (Raster? Reference, Raster? Output) DecodeBilevel(ReadOnlySpan<byte> source, ImageGeometry a, byte[]? globalsA, ReadOnlySpan<byte> output, ImageGeometry b, byte[]? globalsB, long decodeLimit, ResourceBudget? budget)
     {
+        budget?.ChargeImagePixels((long)a.Width * a.Height);
         byte[]? before = BilevelPixels(source, a.Coding, a.Ccitt, globalsA, a.Width, a.Height, decodeLimit);
+        budget?.ChargeImagePixels((long)b.Width * b.Height);
         byte[]? after = BilevelPixels(output, b.Coding, b.Ccitt, globalsB, b.Width, b.Height, decodeLimit);
         if (before is null || (long)b.Width * b.Height * sizeof(double) > decodeLimit) return (null, null);
         double[] coverage = BilevelResampler.Coverage(before, a.Width, a.Height, b.Width, b.Height);
@@ -681,8 +692,15 @@ internal static class LossyImages
         return (double)total / ta.Samples.Length;
     }
 
-    private static Raster? Decode(ReadOnlySpan<byte> data, ImageGeometry g, long decodeLimit)
+    /// <summary>
+    /// An image of the proof decoded at its dictionary's size, which is charged to
+    /// <paramref name="budget"/> first and bounds what the decoders read. Null when it does not
+    /// decode to that size.
+    /// </summary>
+    private static Raster? Decode(ReadOnlySpan<byte> data, ImageGeometry g, long decodeLimit, ResourceBudget? budget)
     {
+        if (g.Coding is not (ImageCoding.Raw or ImageCoding.Jpeg or ImageCoding.Jpx)) return null;
+        budget?.ChargeImagePixels((long)g.Width * g.Height);
         switch (g.Coding)
         {
             case ImageCoding.Raw when g.Palette is not null:

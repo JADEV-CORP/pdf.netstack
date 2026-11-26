@@ -933,7 +933,7 @@ internal static class StreamRecompressor
 
             Result? best = null;
             int limit = (int)(bestCost * LossyImages.RequiredGain);
-            foreach (LossyCandidate c in LossyImages.Candidates(data.Span, image, settings, level, imagePredictors, decodeLimit, out rejected))
+            foreach (LossyCandidate c in LossyImages.Candidates(data.Span, image, settings, level, imagePredictors, decodeLimit, budget, out rejected))
             {
                 int cost = c.Data.Length + Overhead(c.Filter, c.DecodeParms) + ColorSpaceCost(c.ColorSpace);
                 if (cost >= limit) continue;

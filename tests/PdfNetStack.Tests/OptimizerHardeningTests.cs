@@ -746,6 +746,54 @@ public sealed class OptimizerHardeningTests
         Assert.AreEqual(PdfLimitKind.TotalImagePixels, e.Limit);
     }
 
+    [TestMethod]
+    public void ResamplingProofSpendsTheImagePixelBudget()
+    {
+        // Downsampling decodes the 320 by 240 photograph (76,800 pixels) and its 89 by 67 JPEG
+        // (5,963); the proof decodes both again, which the budget leaves no room for.
+        byte[] input = PhotoPdf();
+
+        (_, PdfOptimizationResult result) = PdfOptimizer.Optimize(input, Downsampling(new PdfLimits { MaxTotalImagePixels = 120_000 }));
+
+        Assert.AreEqual(OptimizationDisposition.LimitExceeded, result.Disposition, result.Reason);
+        Assert.AreEqual(PdfLimitKind.TotalImagePixels, result.Diagnostics.Single().Limit);
+    }
+
+    /// <summary>The 320 by 240 photograph, and a JPEG of it reduced to 160 by 120.</summary>
+    private static (byte[] Source, Raster Reduced, byte[] Output) ReducedPhoto()
+    {
+        byte[] source = JpegCodecTests.Fixture("photo-q95.jpg");
+        Raster reduced = Resampler.Downsample(JpegDecoder.Decode(source, null, 64 << 20), 160, 120);
+        return (source, reduced, SyntheticImages.Jpeg(reduced, 90));
+    }
+
+    private static ResourceBudget PixelBudget(long pixels) => new(new PdfLimits { MaxTotalImagePixels = pixels }, 0, new PdfDiagnostics());
+
+    [TestMethod]
+    public void ResamplingProofChargesBothDecodes()
+    {
+        (byte[] source, _, byte[] output) = ReducedPhoto();
+        var a = new ImageGeometry(320, 240, 3, ImageCoding.Jpeg, null);
+        var b = new ImageGeometry(160, 120, 3, ImageCoding.Jpeg, null);
+        const long Both = (320 * 240) + (160 * 120);
+
+        Assert.IsNull(LossyImages.Verify(source, a, null, output, b, null, null, 64 << 20, PixelBudget(Both)));
+        PdfLimitExceededException e = Assert.ThrowsExactly<PdfLimitExceededException>(() => LossyImages.Verify(source, a, null, output, b, null, null, 64 << 20, PixelBudget(Both - 1)));
+
+        Assert.AreEqual(PdfLimitKind.TotalImagePixels, e.Limit);
+    }
+
+    [TestMethod]
+    public void JpegCandidateCheckChargesItsDecode()
+    {
+        (_, Raster reduced, byte[] output) = ReducedPhoto();
+
+        Assert.IsTrue(LossyImages.Passes(reduced, output, 3, null, 64 << 20, PixelBudget(160 * 120)));
+        PdfLimitExceededException e = Assert.ThrowsExactly<PdfLimitExceededException>(() => LossyImages.Passes(reduced, output, 3, null, 64 << 20, PixelBudget((160 * 120) - 1)));
+
+        Assert.AreEqual(PdfLimitKind.TotalImagePixels, e.Limit);
+    }
+
     /// <summary>A black RGB image of <paramref name="side"/> pixels square under PNG prediction, which deflates to almost nothing.</summary>
     private static byte[] PredictedImagePdf(int side)
     {
@@ -1062,7 +1110,7 @@ public sealed class OptimizerHardeningTests
         var settings = new ImageSettings(null, ConvertToJpeg: true, Quality: 80, MinSsim: null, Progressive: false);
 
         long before = GC.GetAllocatedBytesForCurrentThread();
-        List<LossyCandidate> candidates = LossyImages.Candidates(data, plan, settings, new Flate(CompressionLevel.Fastest, false), false, 64 << 20, out _);
+        List<LossyCandidate> candidates = LossyImages.Candidates(data, plan, settings, new Flate(CompressionLevel.Fastest, false), false, 64 << 20, null, out _);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.IsEmpty(candidates);
