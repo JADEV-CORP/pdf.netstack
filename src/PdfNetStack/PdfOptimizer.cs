@@ -512,7 +512,7 @@ public static partial class PdfOptimizer
         var timings = new PhaseTimings();
         try
         {
-            pageCount = CountPages(file, guard.Budget.Diagnostics);
+            pageCount = CountPages(file, guard.Budget.Diagnostics, ct);
             int byteRanges = UsageRights.CountByteRanges(input.Span);
             bool usageRightsRemoved = options.RemoveUsageRights && UsageRights.Remove(file, byteRanges);
             if (Unsupported(file, byteRanges > 0 && !usageRightsRemoved, options) is { } unsupported)
@@ -891,10 +891,13 @@ public static partial class PdfOptimizer
     /// <summary>
     /// The pages the page tree holds, counted leaf by leaf as <see cref="PdfDocument"/> reads them:
     /// /Count is only the file's claim, and a hostile file claims a billion. Nodes listed twice
-    /// are read once and the tree is read <see cref="PdfDocument.MaxPageTreeDepth"/> levels deep,
-    /// so the walk is linear in the file.
+    /// are read once and the tree is read <see cref="PdfDocument.MaxPageTreeDepth"/> levels deep.
+    /// Distinct branches may still share one /Kids array, which is then read once per branch, so
+    /// each entry read is charged to the file's operation budget.
     /// </summary>
-    internal static int CountPages(PdfFile file, PdfDiagnostics? diagnostics = null)
+    /// <exception cref="PdfLimitExceededException">The entries read spent the operation budget.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled.</exception>
+    internal static int CountPages(PdfFile file, PdfDiagnostics? diagnostics = null, CancellationToken ct = default)
     {
         PdfDictionary? catalog = file.ResolveDictionary(file.Trailer["Root"]);
         if (catalog?["Pages"] is not PdfReference root) return 0;
@@ -904,6 +907,7 @@ public static partial class PdfOptimizer
         int pages = 0, looped = 0, tooDeep = 0;
         while (stack.Count > 0)
         {
+            ct.ThrowIfCancellationRequested();
             (int number, int depth) = stack.Pop();
             if (file.ResolveDictionary(new PdfReference(number, 0)) is not { } node) continue;
             if (node.GetName("Type") == "Page" || (node.GetName("Type") != "Pages" && node["Kids"] is null))
@@ -926,6 +930,14 @@ public static partial class PdfOptimizer
             }
 
             if (file.Resolve(node["Kids"]) is not PdfArray kids) continue;
+
+            // Reserved rather than charged, so the limit is reported with this walk's own message
+            // unless content had already spent the budget.
+            if (kids.Count > 0 && file.Budget is { } budget && budget.ReserveOperations(kids.Count) < kids.Count)
+            {
+                throw budget.Exceeded(PdfLimitKind.OperationsPerDocument, "The page tree lists more entries, counted each time a branch is read, than the operation limit allows (PdfLimits.MaxOperationsPerDocument).");
+            }
+
             for (int i = kids.Count - 1; i >= 0; i--)
             {
                 if (kids[i] is PdfReference kid) stack.Push((kid.Number, depth + 1));
