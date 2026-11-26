@@ -303,11 +303,16 @@ public sealed partial class PdfAcroForm
         var fields = new List<PdfField>();
         if (Dictionary is not PdfDictionary form || _doc.Resolve(form["Fields"]) is not PdfArray roots) return fields;
         cancellationToken.ThrowIfCancellationRequested();
-        Dictionary<int, PdfPage> pages = WidgetPages();
+        Dictionary<int, PdfPage> pages = WidgetPages(cancellationToken);
 
         // Built once: a widget's /P is found here, not by searching the pages for each widget.
         var pageByNumber = new Dictionary<int, PdfPage>();
-        foreach (PdfPage page in _doc.Pages) pageByNumber.TryAdd(page.Number, page);
+        foreach (PdfPage page in _doc.Pages)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            pageByNumber.TryAdd(page.Number, page);
+        }
+
         var visited = new HashSet<PdfDictionary>();
         foreach (PdfObject root in roots) Walk(root, [], "", 0);
         return fields;
@@ -344,11 +349,13 @@ public sealed partial class PdfAcroForm
     }
 
     /// <summary>The page of every annotation that is referenced from a page's /Annots.</summary>
-    private Dictionary<int, PdfPage> WidgetPages()
+    /// <remarks>Each page's /Annots may have to be read from the file, so the token is looked at before each page.</remarks>
+    private Dictionary<int, PdfPage> WidgetPages(CancellationToken cancellationToken)
     {
         var map = new Dictionary<int, PdfPage>();
         foreach (PdfPage page in _doc.Pages)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (_doc.Resolve(page.Dictionary["Annots"]) is not PdfArray annots) continue;
             foreach (PdfObject a in annots)
             {
