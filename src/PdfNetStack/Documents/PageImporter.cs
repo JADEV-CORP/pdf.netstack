@@ -7,10 +7,12 @@ namespace PdfNetStack.Documents;
 /// Copies pages from one document into another, or duplicates pages within a document.
 /// Shared resources (fonts, images, color spaces) are copied once per source document and reused
 /// by every later import. Annotations are copied fresh for each page, because an annotation
-/// belongs to exactly one page. References to pages are remapped to their copies when those pages
-/// are imported in the same call, and become null otherwise. Form fields come along with their
-/// widgets (see <see cref="ImportFields"/>), and the part of the structure tree that tags the
-/// pages' content with them (see <see cref="ImportStructure"/>).
+/// belongs to exactly one page, and so is every object that leads to a page, such as a
+/// destination or an action held as an object (see <see cref="IsRoundBound"/>). References to
+/// pages are remapped to their copies when those pages are imported in the same call, and become
+/// null otherwise. Form fields come along with their widgets (see <see cref="ImportFields"/>), and
+/// the part of the structure tree that tags the pages' content with them (see
+/// <see cref="ImportStructure"/>).
 /// </summary>
 internal sealed partial class PageImporter
 {
@@ -29,6 +31,10 @@ internal sealed partial class PageImporter
     // Source numbers of the shared objects the current call copied first, so their structure
     // keys can be remapped once the copies exist. Null outside Import.
     private List<int>? _newlyShared;
+
+    // What IsRoundBound decided so far in the current call, and the call's token.
+    private Dictionary<int, bool>? _roundBound;
+    private CancellationToken _token;
 
     public PageImporter(PdfDocument source, PdfDocument target)
     {
@@ -62,6 +68,8 @@ internal sealed partial class PageImporter
 
         var copies = new PdfDictionary[pages.Count];
         _newlyShared = [];
+        _roundBound = [];
+        _token = ct;
 
         // A document copying its own pages changes its tree with every call: read it again, as a
         // page copied earlier, or tagged since, is not in an older reading.
@@ -103,6 +111,8 @@ internal sealed partial class PageImporter
         finally
         {
             _newlyShared = null;
+            _roundBound = null;
+            _token = default;
         }
 
         // Only now are the copies pages of the target. A rolled back call gives their numbers
@@ -275,6 +285,8 @@ internal sealed partial class PageImporter
         var pageMap = new Dictionary<int, int>();
         var batch = new Dictionary<int, int>();
         var work = new Queue<(PdfObject Source, int Target)>();
+        _roundBound = [];
+        _token = default;
         PdfObject copy = CopyValue(value, null, 0, pageMap, batch, work);
         while (work.Count > 0)
         {
@@ -342,37 +354,180 @@ internal sealed partial class PageImporter
         // its parent, and so the whole tree, along.
         if (StructureReference(r) is PdfObject mapped) return mapped;
 
-        PdfDictionary? dict = target switch
-        {
-            PdfDictionary d => d,
-            PdfStream s => s.Dictionary,
-            _ => null,
-        };
+        if (batch.TryGetValue(r.Number, out int fresh)) return new PdfReference(fresh, 0);
+        if (!SameDocument && _shared.TryGetValue(r.Number, out int number)) return new PdfReference(number, 0);
 
-        // Annotations belong to one page: copy them for every import, never share.
-        if ((key is not null && AnnotationKeys.Contains(key)) || (dict is not null && IsAnnotation(dict)))
+        // Annotations belong to one page, and what leads to a page differs from one round to the
+        // next: copy them for every round, never share.
+        if (IsAnnotationReference(key, target) || IsRoundBound(r.Number))
         {
-            if (!batch.TryGetValue(r.Number, out int fresh))
-            {
-                fresh = _target.NextNumber++;
-                batch[r.Number] = fresh;
-                work.Enqueue((target, fresh));
-            }
-
+            fresh = _target.NextNumber++;
+            batch[r.Number] = fresh;
+            work.Enqueue((target, fresh));
             return new PdfReference(fresh, 0);
         }
 
         if (SameDocument) return r;
 
-        if (!_shared.TryGetValue(r.Number, out int number))
+        number = _target.NextNumber++;
+        _shared[r.Number] = number;
+        _newlyShared?.Add(r.Number);
+        work.Enqueue((target, number));
+        return new PdfReference(number, 0);
+    }
+
+    /// <summary>True for a reference to an annotation, or held where only annotations go.</summary>
+    private static bool IsAnnotationReference(string? key, PdfObject target) =>
+        (key is not null && AnnotationKeys.Contains(key)) || (target is PdfDictionary d && IsAnnotation(d)) || (target is PdfStream s && IsAnnotation(s.Dictionary));
+
+    /// <summary>
+    /// True when the copy of source object <paramref name="number"/> depends on the round that
+    /// makes it: it refers, directly or through other objects, to a page, an annotation or a
+    /// structure element, which each round copies or maps anew. A link's destination held as an
+    /// object is one: shared, every copy of a repeated page would jump to the first.
+    /// </summary>
+    /// <remarks>
+    /// References can loop, so objects are decided a strongly connected component at a time
+    /// (Tarjan's algorithm, iterative), each once a call: the cost stays that of copying them.
+    /// What an object leads to can only change with a page or element added to the source, so a
+    /// decision holds for the call. Objects already shared were decided by an earlier call.
+    /// </remarks>
+    private bool IsRoundBound(int number)
+    {
+        Dictionary<int, bool> known = _roundBound!;
+        if (known.TryGetValue(number, out bool bound)) return bound;
+
+        // Objects of the walk not decided yet: the order they were reached in, the lowest order
+        // they reach back to, and whether they lead to the round by themselves or through a
+        // decided object.
+        var order = new Dictionary<int, int>();
+        var low = new Dictionary<int, int>();
+        var leads = new Dictionary<int, bool>();
+        var open = new Stack<int>();
+        var frames = new Stack<RoundBoundFrame>();
+        Reach(number);
+        while (frames.Count > 0)
         {
-            number = _target.NextNumber++;
-            _shared[r.Number] = number;
-            _newlyShared?.Add(r.Number);
-            work.Enqueue((target, number));
+            RoundBoundFrame frame = frames.Peek();
+            if (frame.Next < frame.Successors.Count)
+            {
+                int successor = frame.Successors[frame.Next++];
+                if (known.TryGetValue(successor, out bool decided)) leads[frame.Node] |= decided;
+                else if (order.TryGetValue(successor, out int reached)) low[frame.Node] = Math.Min(low[frame.Node], reached);
+                else Reach(successor);
+                continue;
+            }
+
+            frames.Pop();
+            int node = frame.Node;
+            if (low[node] == order[node])
+            {
+                // The objects above it on the stack reach it and it reaches them: one decision for all.
+                var members = new List<int>();
+                bool any = false;
+                int member;
+                do
+                {
+                    member = open.Pop();
+                    members.Add(member);
+                    any |= leads[member];
+                }
+                while (member != node);
+                foreach (int m in members) known[m] = any;
+            }
+
+            if (frames.Count > 0)
+            {
+                int parent = frames.Peek().Node;
+                low[parent] = Math.Min(low[parent], low[node]);
+                if (known.TryGetValue(node, out bool done)) leads[parent] |= done;
+            }
         }
 
-        return new PdfReference(number, 0);
+        return known[number];
+
+        void Reach(int n)
+        {
+            if (order.Count % CancellationInterval == 0) _token.ThrowIfCancellationRequested();
+            int index = order.Count;
+            order[n] = index;
+            low[n] = index;
+            open.Push(n);
+            var successors = new List<int>();
+            bool itself = LeadsToRound(_source.Objects[n], null, 0, successors);
+            leads[n] = itself;
+
+            // An object that leads to the round by itself needs no look further.
+            frames.Push(new RoundBoundFrame(n, itself ? [] : successors));
+        }
+    }
+
+    /// <summary>
+    /// True when <paramref name="value"/>, read as <see cref="CopyValue"/> copies it, refers to a
+    /// page, an annotation or a structure element. Other objects it refers to that may still lead
+    /// there are added to <paramref name="successors"/>.
+    /// </summary>
+    private bool LeadsToRound(PdfObject value, string? key, int depth, List<int> successors)
+    {
+        // Deeper than this, CopyValue refuses the object anyway.
+        if (depth > PdfParser.MaxNesting) return false;
+        switch (value)
+        {
+            case PdfReference r:
+                return ReferenceLeadsToRound(r, key, successors);
+            case PdfArray a:
+                foreach (PdfObject item in a.Items)
+                {
+                    if (LeadsToRound(item, key, depth + 1, successors)) return true;
+                }
+
+                return false;
+            case PdfStream s:
+                return LeadsToRound(s.Dictionary, key, depth, successors);
+            case PdfDictionary d:
+                bool annotation = IsAnnotation(d);
+                for (int i = 0; i < d.Count; i++)
+                {
+                    (string entry, PdfObject item) = d.EntryAt(i);
+
+                    // Entries CopyDictionary leaves out lead nowhere.
+                    if (annotation && (entry == "StructParent" || (entry == "Parent" && d.GetName("Subtype") == "Widget"))) continue;
+                    if (LeadsToRound(item, entry, depth + 1, successors)) return true;
+                }
+
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>What a reference counts for in <see cref="LeadsToRound"/>, following MapReference.</summary>
+    private bool ReferenceLeadsToRound(PdfReference r, string? key, List<int> successors)
+    {
+        // Missing objects and page tree nodes are copied as null in every round.
+        if (!_source.Objects.TryGetValue(r.Number, out PdfObject? target) || _source.IsPageTreeNode(r.Number)) return false;
+        if (_source.IsPage(r.Number)) return true;
+        if (SourceStructure(_token) is { } index)
+        {
+            // The root stays behind, or in place within the document; elements are copied with each round.
+            if (r.Number == index.RootNumber) return false;
+            if (index.IsElement(r.Number)) return true;
+        }
+
+        if (IsAnnotationReference(key, target)) return true;
+        if (!SameDocument && _shared.ContainsKey(r.Number)) return false;
+        successors.Add(r.Number);
+        return false;
+    }
+
+    /// <summary>One object of the walk in <see cref="IsRoundBound"/>, with the objects it refers to and how many of them were looked at.</summary>
+    private sealed class RoundBoundFrame(int node, List<int> successors)
+    {
+        public int Node { get; } = node;
+
+        public List<int> Successors { get; } = successors;
+
+        public int Next { get; set; }
     }
 
     private static bool IsAnnotation(PdfDictionary d) =>
