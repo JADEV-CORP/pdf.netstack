@@ -375,6 +375,61 @@ public sealed class OptimizerHardeningTests
         }
     }
 
+    /// <summary>An output whose writes and flushes never finish and ignore any token, as a stalled connection would.</summary>
+    private sealed class StalledOutput : Stream
+    {
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => new TaskCompletionSource<bool>().Task;
+
+#if NET
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => new(new TaskCompletionSource<bool>().Task);
+#endif
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => new TaskCompletionSource<bool>().Task;
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public async Task OutputThatStallsWhileTheInputIsPassedOnEndsAtTheTimeLimit(bool streaming, bool seekable)
+    {
+        // Over the limit the input is passed on as it is read, after what a forward-only input had
+        // already handed over before it was known to be too long.
+        byte[] data = PaddedPdf(1 << 20);
+        var options = new PdfOptimizerOptions { Streaming = streaming, Limits = new PdfLimits { MaxInputBytes = 64 << 10, Timeout = TimeSpan.FromMilliseconds(200) } };
+        using Stream input = seekable ? new MemoryStream(data) : new StalledStream(data);
+
+        PdfLimitExceededException e = await EndsAtTheTimeLimit(() => PdfOptimizer.OptimizeAsync(input, new StalledOutput(), options));
+
+        Assert.AreEqual(PdfLimitKind.Timeout, e.Limit);
+    }
+
     /// <summary>One page drawing a photograph, 320 by 240 pixels, as a JPEG at 72 dpi.</summary>
     private static byte[] PhotoPdf()
     {
