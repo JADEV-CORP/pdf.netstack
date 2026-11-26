@@ -417,6 +417,61 @@ public sealed class DocumentHardeningTests
         Assert.HasCount(3, doc.Form.Collect(CancellationToken.None));
     }
 
+    /// <summary>Cancels its token on the first read after <see cref="BeforeCancel"/> is set, which it calls first.</summary>
+    private sealed class CancellingStream(byte[] data, CancellationTokenSource source) : MemoryStream(data)
+    {
+        public Action? BeforeCancel { get; set; }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (BeforeCancel is { } before)
+            {
+                BeforeCancel = null;
+                before();
+                source.Cancel();
+            }
+
+            return base.Read(buffer, offset, count);
+        }
+    }
+
+    /// <summary>A form with one field on the first of <paramref name="pages"/> pages; each page lists its annotations in an array object of its own.</summary>
+    private static byte[] FormOverPagesWithOwnAnnotationArrays(int pages)
+    {
+        var b = new PdfBuilder();
+        const int firstPage = 10;
+        int firstArray = firstPage + pages;
+        var kids = new List<string>();
+        for (int i = 0; i < pages; i++)
+        {
+            b.Set(firstPage + i, $"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots {firstArray + i} 0 R>>");
+            b.Set(firstArray + i, i == 0 ? "[3 0 R]" : "[]");
+            kids.Add($"{firstPage + i} 0 R");
+        }
+
+        b.Set(1, "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[3 0 R]>>>>");
+        b.Set(2, $"<</Type/Pages/Kids[{string.Join(" ", kids)}]/Count {pages}>>");
+        b.Set(3, $"<</FT/Tx/T(name)/Subtype/Widget/Rect[0 0 10 10]/P {firstPage} 0 R>>");
+        return b.Build();
+    }
+
+    [TestMethod]
+    public void GatheringTheFieldsStopsReadingThePagesOnceCancelled()
+    {
+        using var source = new CancellationTokenSource();
+        using var stream = new CancellingStream(FormOverPagesWithOwnAnnotationArrays(200), source);
+        using PdfDocument doc = PdfDocument.Open(stream, new PdfLoadOptions { Mode = PdfLoadMode.OnDemand });
+
+        // The pages' annotation arrays are read from the file only now; the first read cancels.
+        int parsed = -1;
+        stream.BeforeCancel = () => parsed = doc.CachedObjectCount;
+        Assert.ThrowsExactly<OperationCanceledException>(() => doc.Form.Collect(source.Token));
+
+        Assert.AreNotEqual(-1, parsed, "The scan read the file.");
+        Assert.IsLessThanOrEqualTo(1, doc.CachedObjectCount - parsed, $"{doc.CachedObjectCount - parsed} annotation arrays read after cancelling.");
+        Assert.HasCount(1, doc.Form.Collect(CancellationToken.None));
+    }
+
     [TestMethod]
     public void AWidgetFindsItsPageThroughPWhenNoPageListsIt()
     {
