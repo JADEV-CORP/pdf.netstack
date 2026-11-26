@@ -181,26 +181,35 @@ public sealed class OptimizerHardeningTests
         Assert.AreEqual(PdfLimitKind.Timeout, e.Limit);
     }
 
-    /// <summary>A memory stream whose first <paramref name="slowReads"/> reads take 100 ms and return at most 64 KiB.</summary>
-    private sealed class SlowStartStream(byte[] data, int slowReads) : MemoryStream(data)
+    /// <summary>
+    /// A memory stream whose first read returns only once <paramref name="wait"/> has passed since
+    /// it began, by the clock the deadline also reads.
+    /// </summary>
+    private sealed class SlowStartStream(byte[] data, TimeSpan wait) : MemoryStream(data)
     {
-        private int _slow = slowReads;
+        private int _started;
 
         public override int Read(byte[] buffer, int offset, int count)
         {
-            if (Interlocked.Decrement(ref _slow) < 0) return base.Read(buffer, offset, count);
-            Thread.Sleep(100);
-            return base.Read(buffer, offset, Math.Min(count, 64 << 10));
+            if (Interlocked.Exchange(ref _started, 1) == 0)
+            {
+                var clock = Stopwatch.StartNew();
+                while (clock.Elapsed < wait) Thread.Sleep(wait - clock.Elapsed + TimeSpan.FromMilliseconds(1));
+            }
+
+            return base.Read(buffer, offset, count);
         }
     }
 
     [TestMethod]
     public async Task StreamingScanCountsTowardTheTimeLimit()
     {
-        // Hashing the input takes 1.6 seconds, three times the limit; the passes after it are quick.
+        // The deadline starts before the first read, which outlasts it: the scan, and so the run,
+        // is past its time whatever the passes after it would take.
         byte[] input = PaddedPdf(1 << 20);
-        var options = new PdfOptimizerOptions { Streaming = true, RecompressStreams = false, MinSavingPercent = 0, Limits = new PdfLimits { Timeout = TimeSpan.FromMilliseconds(500) } };
-        using var source = new SlowStartStream(input, 16);
+        var limit = TimeSpan.FromMilliseconds(500);
+        var options = new PdfOptimizerOptions { Streaming = true, RecompressStreams = false, MinSavingPercent = 0, Limits = new PdfLimits { Timeout = limit } };
+        using var source = new SlowStartStream(input, limit + TimeSpan.FromMilliseconds(50));
         using var output = new MemoryStream();
 
         PdfOptimizationResult result = await PdfOptimizer.OptimizeAsync(source, output, options);
