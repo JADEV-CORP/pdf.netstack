@@ -180,6 +180,25 @@ public sealed class FuzzHarnessTests
         Assert.AreNotEqual(Timeout.InfiniteTimeSpan, Oracle.HangLimit);
     }
 
+    [TestMethod]
+    public void LibFuzzerWarmsUpOnTheFirstRealInput()
+    {
+        // libFuzzer starts with an empty input, which reaches none of the code a real one loads.
+        // The empty input is still checked, and the first real one runs once before it is measured.
+        var real = new List<byte>();
+        Action<byte[]> check = PdfNetStack.Fuzz.Program.LibFuzzerCheck(Synthetic(data =>
+        {
+            if (data.Length == 0) throw new InvalidOperationException("empty");
+            real.Add(data[0]);
+        }));
+
+        Assert.ThrowsExactly<FuzzFinding>(() => check([]));
+        check([1]);
+        check([2]);
+
+        CollectionAssert.AreEqual(new byte[] { 1, 1, 2 }, real);
+    }
+
     private static FuzzTarget Synthetic(Action<byte[]> run, params Type[] documented) => new()
     {
         Name = "synthetic",
