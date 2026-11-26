@@ -210,13 +210,15 @@ public sealed class OptimizerHardeningTests
         CollectionAssert.AreEqual(input, output.ToArray());
     }
 
-    /// <summary>A candidate file whose flush, after the writer's last check, ends only once <paramref name="deadline"/> has passed and its timer has fired.</summary>
+    /// <summary>
+    /// A candidate file whose flush, after the writer's last check, ends as soon as <paramref name="deadline"/>
+    /// has passed, whether or not its timer has fired yet.
+    /// </summary>
     private sealed class LateFlushStream(Deadline deadline) : MemoryStream
     {
         public override void Flush()
         {
             SpinWait.SpinUntil(() => deadline.Passed, TimeSpan.FromSeconds(30));
-            Thread.Sleep(200);
             base.Flush();
         }
     }
