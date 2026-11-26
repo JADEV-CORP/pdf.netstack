@@ -147,9 +147,38 @@ public sealed class StructureHardeningTests
         return b.Build();
     }
 
-    /// <summary>The page each link annotation of <paramref name="page"/> goes to, null where it goes nowhere.</summary>
+    /// <summary>
+    /// Two pages. The first links to the second, and to itself, through a destination written in
+    /// place, through one held as an object, and to itself through a GoTo action held as an object
+    /// that names the destination object.
+    /// </summary>
+    private static byte[] IndirectlyLinkedPages()
+    {
+        const string Link = "<</Type/Annot/Subtype/Link/Rect[72 600 172 620]/Border[0 0 0]";
+        var b = new PdfBuilder();
+        b.Set(1, "<</Type/Catalog/Pages 2 0 R>>");
+        b.Set(2, "<</Type/Pages/Kids[5 0 R 7 0 R]/Count 2>>");
+        b.Set(5, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Annots[9 0 R 10 0 R 11 0 R 12 0 R 13 0 R]>>");
+        b.Set(7, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>");
+        b.Set(9, Link + "/Dest[7 0 R/Fit]>>");
+        b.Set(10, Link + "/Dest 15 0 R>>");
+        b.Set(11, Link + "/Dest[5 0 R/Fit]>>");
+        b.Set(12, Link + "/Dest 16 0 R>>");
+        b.Set(13, Link + "/A 17 0 R>>");
+        b.Set(15, "[7 0 R/Fit]");
+        b.Set(16, "[5 0 R/Fit]");
+        b.Set(17, "<</S/GoTo/D 16 0 R>>");
+        return b.Build();
+    }
+
+    /// <summary>The page each link annotation of <paramref name="page"/> goes to, by /Dest or a GoTo action, null where it goes nowhere.</summary>
     private static int?[] LinkTargets(PdfDocument doc, PdfPage page) =>
-        [.. ((PdfArray)doc.Resolve(page.Dictionary["Annots"])!).Select(a => ((PdfArray)doc.ResolveDictionary(a)!["Dest"]!)[0] is PdfReference r ? r.Number : (int?)null)];
+        [.. ((PdfArray)doc.Resolve(page.Dictionary["Annots"])!).Select(a =>
+        {
+            PdfDictionary link = doc.ResolveDictionary(a)!;
+            var destination = (PdfArray)doc.Resolve(link["Dest"] ?? doc.ResolveDictionary(link["A"])!["D"])!;
+            return destination[0] is PdfReference r ? r.Number : (int?)null;
+        })];
 
     /// <summary>
     /// A tagged page with a text field, a custom paragraph type and an element ID, so importing it
@@ -230,6 +259,47 @@ public sealed class StructureHardeningTests
 
         CollectionAssert.AreEqual(new int?[] { copies[2].Number, copies[0].Number }, LinkTargets(doc, copies[0]), "the first copy");
         CollectionAssert.AreEqual(new int?[] { copies[2].Number, copies[1].Number }, LinkTargets(doc, copies[1]), "the second copy");
+    }
+
+    [TestMethod]
+    public void ARepeatedPageFollowsDestinationsHeldAsObjectsToItsOwnCopy()
+    {
+        PdfDocument source = PdfDocument.Open(IndirectlyLinkedPages());
+        PdfDocument target = PdfDocument.Create();
+
+        IReadOnlyList<PdfPage> copies = target.Pages.Import([source.Pages[0], source.Pages[0], source.Pages[1]]);
+
+        int two = copies[2].Number;
+        CollectionAssert.AreEqual(new int?[] { two, two, copies[0].Number, copies[0].Number, copies[0].Number }, LinkTargets(target, copies[0]), "the first copy");
+        CollectionAssert.AreEqual(new int?[] { two, two, copies[1].Number, copies[1].Number, copies[1].Number }, LinkTargets(target, copies[1]), "the second copy");
+    }
+
+    [TestMethod]
+    public void APageImportedAgainFollowsDestinationsHeldAsObjectsToTheNewCopies()
+    {
+        PdfDocument source = PdfDocument.Open(IndirectlyLinkedPages());
+        PdfDocument target = PdfDocument.Create();
+
+        // The first call leaves the second page behind, so its links to that page go nowhere.
+        PdfPage first = target.Pages.Import([source.Pages[0]])[0];
+        IReadOnlyList<PdfPage> copies = target.Pages.Import([source.Pages[0], source.Pages[1]]);
+
+        int two = copies[1].Number;
+        CollectionAssert.AreEqual(new int?[] { null, null, first.Number, first.Number, first.Number }, LinkTargets(target, first), "the first call's copy");
+        CollectionAssert.AreEqual(new int?[] { two, two, copies[0].Number, copies[0].Number, copies[0].Number }, LinkTargets(target, copies[0]), "the second call's copy");
+    }
+
+    [TestMethod]
+    public void APageDuplicatedInItsDocumentFollowsDestinationsHeldAsObjectsToItsCopy()
+    {
+        PdfDocument doc = PdfDocument.Open(IndirectlyLinkedPages());
+
+        IReadOnlyList<PdfPage> copies = doc.Pages.Import([doc.Pages[0], doc.Pages[0], doc.Pages[1]]);
+
+        int original = doc.Pages[0].Number, two = copies[2].Number;
+        CollectionAssert.AreEqual(new int?[] { doc.Pages[1].Number, doc.Pages[1].Number, original, original, original }, LinkTargets(doc, doc.Pages[0]), "the original");
+        CollectionAssert.AreEqual(new int?[] { two, two, copies[0].Number, copies[0].Number, copies[0].Number }, LinkTargets(doc, copies[0]), "the first copy");
+        CollectionAssert.AreEqual(new int?[] { two, two, copies[1].Number, copies[1].Number, copies[1].Number }, LinkTargets(doc, copies[1]), "the second copy");
     }
 
     [TestMethod]
