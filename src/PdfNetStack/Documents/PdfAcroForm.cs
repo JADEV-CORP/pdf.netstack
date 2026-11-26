@@ -691,10 +691,10 @@ public sealed class PdfChoiceField : PdfField
     /// <inheritdoc/>
     public override string? Value => SelectedValues.Count > 0 ? SelectedValues[0] : null;
 
-    /// <summary>The selected values; usually one.</summary>
+    /// <summary>The selected values; usually one. An empty text selects nothing.</summary>
     public IReadOnlyList<string> SelectedValues => Doc.Resolve(Inherited("V")) switch
     {
-        PdfString s => [s.ToText()],
+        PdfString s => s.ToText() is { Length: > 0 } text ? [text] : [],
         PdfArray a => [.. a.Select(Doc.Resolve).OfType<PdfString>().Select(s => s.ToText())],
         _ => [],
     };
@@ -724,12 +724,16 @@ public sealed class PdfChoiceField : PdfField
 
         // Each value may be given as the export value or as the text shown for it.
         string[] exports = [.. chosen.Select(v => options.Any(o => o.Value == v) ? v : options.Where(o => o.Text == v).Select(o => o.Value).DefaultIfEmpty(v).First())];
+
+        // Cleared under a parent with a value, the field needs a value of its own that selects
+        // nothing. One selection is a text string and several an array (ISO 32000-1, 12.7.4.4),
+        // so that is an empty text, or an empty array for a multiple selection list box.
         SetValue(exports.Length switch
         {
             0 => null,
             1 => PdfString.FromText(exports[0]),
             _ => new PdfArray([.. exports.Select(e => (PdfObject)PdfString.FromText(e))]),
-        }, new PdfArray());
+        }, MultiSelect ? new PdfArray() : PdfString.FromText(""));
         var indices = new PdfArray();
         for (int i = 0; i < options.Count; i++)
         {

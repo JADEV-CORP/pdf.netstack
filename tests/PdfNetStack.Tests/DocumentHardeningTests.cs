@@ -595,13 +595,20 @@ public sealed class DocumentHardeningTests
     }
 
     [TestMethod]
-    public void ClearingAChoiceFieldHidesTheValueOfItsParent()
+    [DataRow("/Ff 131072", "(x)", false, DisplayName = "combo box")]
+    [DataRow("", "(x)", false, DisplayName = "list box")]
+    [DataRow("/Ff 2097152", "[(x)]", true, DisplayName = "multiple selection list box")]
+    public void ClearingAChoiceFieldHidesTheValueOfItsParent(string flags, string value, bool multiple)
     {
-        using PdfDocument doc = PdfDocument.Open(FormWithInheritedValue("/FT/Ch/Ff 131072/Opt[(x)(y)]/V(x)"));
+        using PdfDocument doc = PdfDocument.Open(FormWithInheritedValue($"/FT/Ch{flags}/Opt[(x)(y)]/V{value}"));
         Assert.AreEqual("x", doc.Form["parent.a"]!.Value);
 
         doc.Form.Fill(new Dictionary<string, string> { ["parent.a"] = "" });
 
+        // A field of one selection holds a text string, a multiple selection list box an array
+        // (ISO 32000-1, 12.7.4.4); cleared, each holds an empty value of its own kind.
+        PdfObject? cleared = doc.Form["parent.a"]!.Dictionary["V"];
+        Assert.IsTrue(multiple ? cleared is PdfArray { Count: 0 } : cleared is PdfString s && s.ToText().Length == 0, $"The cleared field holds {cleared}.");
         using PdfDocument saved = PdfDocument.Open(doc.ToArray(Plain));
         foreach (PdfDocument read in new[] { doc, saved })
         {
