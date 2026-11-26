@@ -325,6 +325,31 @@ public sealed class StructureHardeningTests
     }
 
     [TestMethod]
+    public void ATokenFiredByTheLastCopiedObjectStillCancelsTheImport()
+    {
+        // An untagged page: its contents are the last object copied, and fire the token as they are read.
+        using var cancel = new CancellationTokenSource();
+        PdfDocument source = PdfDocument.Open(PdfBuilder.Simple("A").Build());
+        var contents = (PdfStream)source.Objects[4];
+        ReadOnlyMemory<byte> data = contents.Data;
+        source.Objects[4] = new PdfStream(contents.Dictionary, () =>
+        {
+            cancel.Cancel();
+            return data;
+        }, data.Length);
+
+        PdfDocument target = PdfDocument.Create();
+        target.Pages.Add(PdfRectangle.A4);
+        int objects = target.Objects.Count;
+        int next = target.NextNumber;
+
+        Assert.ThrowsExactly<OperationCanceledException>(() => target.Pages.Import(source.Pages, null, cancel.Token));
+        Assert.HasCount(1, target.Pages);
+        Assert.AreEqual(objects, target.Objects.Count);
+        Assert.AreEqual(next, target.NextNumber);
+    }
+
+    [TestMethod]
     public void ElementsSharingOneKidsArrayAreReadOnce()
     {
         const int Elements = 4000;
