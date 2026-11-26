@@ -147,14 +147,16 @@ public sealed class PdfPage
     /// The page's text in reading order, as <see cref="ExtractText()"/> reads it, stopping when
     /// <paramref name="cancellationToken"/> fires. Suits servers that bound the time a request may take.
     /// </summary>
-    /// <param name="cancellationToken">Observed while the content is read, and before the lines are laid out.</param>
+    /// <param name="cancellationToken">Observed while the content is read and while the lines are laid out.</param>
     /// <exception cref="OperationCanceledException">Cancelled before the text was read.</exception>
     /// <exception cref="PdfLimitExceededException">The call ran past PdfLimits.Timeout.</exception>
     public string ExtractText(CancellationToken cancellationToken)
     {
-        IReadOnlyList<PdfLetter> letters = GetLetters(cancellationToken);
+        Text.Extraction.TextExtractor extractor = ReadLetters(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return Text.Extraction.TextLayout.Text(letters);
+
+        // Laying out the lines counts against the same deadline as reading them.
+        return Text.Extraction.TextLayout.Text(extractor.Letters, extractor.CheckLimits);
     }
 
     /// <summary>
@@ -178,11 +180,14 @@ public sealed class PdfPage
     /// <param name="cancellationToken">Observed while the content is read: before each stream is decoded and every few hundred operators.</param>
     /// <exception cref="OperationCanceledException">Cancelled before the content was read.</exception>
     /// <exception cref="PdfLimitExceededException">The call ran past PdfLimits.Timeout.</exception>
-    public IReadOnlyList<PdfLetter> GetLetters(CancellationToken cancellationToken)
+    public IReadOnlyList<PdfLetter> GetLetters(CancellationToken cancellationToken) => ReadLetters(cancellationToken).Letters;
+
+    /// <summary>Walks the content for its letters; the extractor keeps the call's deadline for the work that follows.</summary>
+    private Text.Extraction.TextExtractor ReadLetters(CancellationToken cancellationToken)
     {
         var extractor = new Text.Extraction.TextExtractor(Owner) { Cancellation = cancellationToken };
         extractor.Run(this);
-        return extractor.Letters;
+        return extractor;
     }
 
     /// <summary>
@@ -196,14 +201,14 @@ public sealed class PdfPage
     /// The page's words in reading order, as <see cref="GetWords()"/> finds them, stopping when
     /// <paramref name="cancellationToken"/> fires.
     /// </summary>
-    /// <param name="cancellationToken">Observed while the content is read, and before the lines are laid out.</param>
+    /// <param name="cancellationToken">Observed while the content is read and while the lines are laid out.</param>
     /// <exception cref="OperationCanceledException">Cancelled before the words were read.</exception>
     /// <exception cref="PdfLimitExceededException">The call ran past PdfLimits.Timeout.</exception>
     public IReadOnlyList<PdfWord> GetWords(CancellationToken cancellationToken)
     {
-        IReadOnlyList<PdfLetter> letters = GetLetters(cancellationToken);
+        Text.Extraction.TextExtractor extractor = ReadLetters(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return [.. Text.Extraction.TextLayout.Lines(letters).SelectMany(line => line)];
+        return [.. Text.Extraction.TextLayout.Lines(extractor.Letters, extractor.CheckLimits).SelectMany(line => line)];
     }
 }
 
