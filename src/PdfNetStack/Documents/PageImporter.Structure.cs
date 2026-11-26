@@ -110,6 +110,13 @@ internal sealed partial class PageImporter
 
         foreach (PdfObject kid in index.RootKids)
         {
+            // Each child the root lists is work, even one listed again, which CopyElement passes over.
+            if (!copy.Charge(ct))
+            {
+                _source.Budget.Diagnostics.Skipped(Compat.Format("A copy of the structure tree stopped after {0} children and references; the rest of its content goes untagged.", StructureIndex.MaxKids));
+                break;
+            }
+
             if (CopyElement(kid, null, 0, copy, pageMap, batch, work, ct) is { } top) copy.Tops.Add(top);
         }
 

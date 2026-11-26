@@ -17,9 +17,10 @@ internal sealed class StructureIndex
     public const int MaxElements = 1_000_000;
 
     /// <summary>
-    /// Children listed, counted every time an element lists one. Elements may share a /K array
-    /// in a damaged or hostile file, so the count of elements alone does not bound the work. A
-    /// copy of the tree counts the /Ref, /C and /Headers entries it reads against the same bound.
+    /// Children listed, counted every time the root or an element lists one. Elements may share a
+    /// /K array in a damaged or hostile file, so the count of elements alone does not bound the
+    /// work. A copy of the tree counts the root's children and the /Ref, /C and /Headers entries
+    /// it reads against the same bound.
     /// </summary>
     public const long MaxKids = 10_000_000;
 
@@ -33,11 +34,10 @@ internal sealed class StructureIndex
     // object of its own, counts for the nearest element that is one, or -1 for the root.
     private readonly Dictionary<int, HashSet<int>> _byPage = [];
 
-    private StructureIndex(PdfDictionary root, int rootNumber, List<PdfObject> rootKids)
+    private StructureIndex(PdfDictionary root, int rootNumber)
     {
         Root = root;
         RootNumber = rootNumber;
-        RootKids = rootKids;
     }
 
     public PdfDictionary Root { get; }
@@ -45,7 +45,8 @@ internal sealed class StructureIndex
     /// <summary>The root's object number, or -1 when the catalog holds it directly.</summary>
     public int RootNumber { get; }
 
-    public List<PdfObject> RootKids { get; }
+    /// <summary>The root's children, as far as the walk read them.</summary>
+    public List<PdfObject> RootKids { get; } = [];
 
     /// <summary>The parent tree's entries (ISO 32000-1, 14.7.4.4), by key.</summary>
     public Dictionary<int, PdfObject> ParentTree { get; } = [];
@@ -60,7 +61,7 @@ internal sealed class StructureIndex
     {
         PdfObject? entry = doc.Catalog["StructTreeRoot"];
         if (doc.Resolve(entry) is not PdfDictionary root) return null;
-        var index = new StructureIndex(root, entry is PdfReference r ? r.Number : -1, [.. Kids(doc, root)]);
+        var index = new StructureIndex(root, entry is PdfReference r ? r.Number : -1);
 
         if (doc.Resolve(root["ParentTree"]) is PdfDictionary tree)
         {
@@ -127,6 +128,22 @@ internal sealed class StructureIndex
 
     private void Walk(PdfDocument doc, CancellationToken ct)
     {
+        long kidCount = 0;
+        bool tooManyKids = false;
+
+        // The root lists children as an element does, against the same bound.
+        foreach (PdfObject kid in Kids(doc, Root))
+        {
+            if (++kidCount > MaxKids)
+            {
+                tooManyKids = true;
+                break;
+            }
+
+            if (kidCount % KidInterval == 0) ct.ThrowIfCancellationRequested();
+            RootKids.Add(kid);
+        }
+
         var stack = new Stack<(PdfObject Entry, int Parent, PdfReference? Page, int Depth)>();
         for (int i = RootKids.Count - 1; i >= 0; i--) stack.Push((RootKids[i], -1, null, 0));
 
@@ -134,11 +151,12 @@ internal sealed class StructureIndex
         // contain itself through them, so they are remembered by identity.
         var directSeen = new HashSet<PdfDictionary>(ReferenceEqualityComparer.Instance);
         var listedKids = new HashSet<int>();
-        long kidCount = 0;
         int sharedKids = 0;
-        bool tooManyKids = false;
+        long popped = 0;
         while (stack.Count > 0 && !tooManyKids)
         {
+            // Entries that are read again, or are no element, are passed over without other work.
+            if (++popped % KidInterval == 0) ct.ThrowIfCancellationRequested();
             (PdfObject entry, int parent, PdfReference? page, int depth) = stack.Pop();
 
             // TODO(diagnostics): elements past the depth or count bound are not read, so their

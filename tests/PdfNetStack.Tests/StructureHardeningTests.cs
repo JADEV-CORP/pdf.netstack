@@ -639,6 +639,22 @@ public sealed class StructureHardeningTests
     }
 
     [TestMethod]
+    public void ReadingTheChildrenOfTheRootLooksAtTheToken()
+    {
+        // The root lists one element a hundred thousand times.
+        var b = new PdfBuilder();
+        b.Set(1, "<</Type/Catalog/Pages 2 0 R/StructTreeRoot 20 0 R>>");
+        b.Set(2, "<</Type/Pages/Kids[5 0 R]/Count 1>>");
+        b.Set(5, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>");
+        b.Set(20, "<</Type/StructTreeRoot/K[" + string.Join(" ", Enumerable.Repeat("21 0 R", 100_000)) + "]>>");
+        b.Set(21, "<</Type/StructElem/S/P/P 20 0 R/Pg 5 0 R/K 0>>");
+        PdfDocument doc = PdfDocument.Open(b.Build());
+
+        Assert.ThrowsExactly<OperationCanceledException>(() => Documents.StructureIndex.Read(doc, new CancellationToken(canceled: true)));
+        Assert.IsTrue(Documents.StructureIndex.Read(doc, CancellationToken.None)!.IsElement(21));
+    }
+
+    [TestMethod]
     public void AKidsArrayThatContainsItselfThroughDirectElementsIsWalkedOnce()
     {
         var b = new PdfBuilder();
