@@ -621,6 +621,51 @@ public sealed class OptimizerHardeningTests
         Assert.IsTrue(time.TimedOut, "The run ended at the time limit.");
     }
 
+    /// <summary>
+    /// A page tree of <paramref name="branches"/> branches that all share one /Kids array listing
+    /// a page <paramref name="kids"/> times: branches times kids pages, from a file linear in both.
+    /// </summary>
+    private static byte[] SharedKidsPdf(int branches, int kids)
+    {
+        const int first = 10;
+        var b = new PdfBuilder();
+        b.Set(1, "<</Type/Catalog/Pages 2 0 R>>");
+        b.Set(2, "<</Type/Pages/Kids[" + string.Join(" ", Enumerable.Range(first, branches).Select(n => n + " 0 R")) + "]>>");
+        b.Set(3, "<</Type/Page/MediaBox[0 0 612 792]>>");
+        b.Set(4, "[" + string.Join(" ", Enumerable.Repeat("3 0 R", kids)) + "]");
+        for (int i = 0; i < branches; i++) b.Set(first + i, "<</Type/Pages/Kids 4 0 R>>");
+        return b.Build();
+    }
+
+    [TestMethod]
+    public void PageTreeReadAgainThroughSharedKidsSpendsTheOperationBudget()
+    {
+        byte[] input = SharedKidsPdf(100, 1000);
+        var options = new PdfOptimizerOptions { MinSavingPercent = 0 };
+
+        (_, PdfOptimizationResult fits) = PdfOptimizer.Optimize(input, options);
+        (_, PdfOptimizationResult over) = PdfOptimizer.Optimize(input, options with { Limits = new PdfLimits { MaxOperationsPerDocument = 50_000 } });
+
+        Assert.AreEqual(100_000, fits.PageCount, "Within the budget each listing is a page, as PdfDocument reads them.");
+        Assert.AreEqual(OptimizationDisposition.LimitExceeded, over.Disposition, over.Reason);
+        Assert.AreEqual(PdfLimitKind.OperationsPerDocument, over.Diagnostics.Single().Limit);
+    }
+
+    [TestMethod]
+    public async Task PageTreeReadAgainThroughSharedKidsEndsAtTheTimeLimit()
+    {
+        // Four billion listings: only the time limit ends the count.
+        byte[] input = SharedKidsPdf(20_000, 200_000);
+        var options = new PdfOptimizerOptions { Limits = new PdfLimits { MaxOperationsPerDocument = long.MaxValue, Timeout = TimeSpan.FromMilliseconds(500) } };
+
+        Task<(byte[] Output, PdfOptimizationResult Result)> run = Task.Run(() => PdfOptimizer.Optimize(input, options));
+        Assert.AreSame(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(30))), "The count ends at the time limit.");
+        PdfOptimizationResult result = (await run).Result;
+
+        Assert.AreEqual(OptimizationDisposition.LimitExceeded, result.Disposition, result.Reason);
+        Assert.AreEqual(PdfLimitKind.Timeout, result.Diagnostics.Single().Limit);
+    }
+
     /// <summary>A one page file whose catalog also holds <paramref name="size"/> zeros in one Flate stream.</summary>
     private static byte[] ZerosPdf(int size)
     {

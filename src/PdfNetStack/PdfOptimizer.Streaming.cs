@@ -310,7 +310,7 @@ public static partial class PdfOptimizer
         var timings = new PhaseTimings();
         try
         {
-            pageCount = CountPages(file, guard.Budget.Diagnostics);
+            pageCount = CountPages(file, guard.Budget.Diagnostics, ct);
             bool usageRightsRemoved = options.RemoveUsageRights && UsageRights.Remove(file, byteRanges);
             if (Unsupported(file, byteRanges > 0 && !usageRightsRemoved, options) is { } unsupported)
             {
