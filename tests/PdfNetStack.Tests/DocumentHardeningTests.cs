@@ -230,6 +230,71 @@ public sealed class DocumentHardeningTests
     }
 
     [TestMethod]
+    public void AnUpdateThatCannotBeReadBackWithinTheBudgetStopsTheNextSaveBeforeItWrites()
+    {
+        // The catalog sits in an object stream and the cross-reference stream is large, so reading
+        // the file back after an update costs far more decoding than the update itself.
+        PdfBuilder b = PdfBuilder.Simple("A", "B");
+        for (int n = 20; n < 5000; n++) b.Set(n, "null");
+        byte[] pdf = b.BuildWithXrefStream(new HashSet<int> { 1, 2, 3, 5, 7 });
+
+        // What opening and one save's comparison with the file decode; the budget leaves too little to read the file back.
+        long opening, comparing;
+        var ample = new PdfLoadOptions { Mode = PdfLoadMode.OnDemand, Limits = PdfLimits.Default with { MaxTotalDecodedBytes = 1L << 30 } };
+        using (PdfDocument probe = PdfDocument.Open(new MemoryStream(pdf), ample))
+        {
+            opening = (1L << 30) - probe.Budget.DecodedBytesLeft;
+            probe.Pages[0].Rotation = 90;
+            long before = probe.Budget.DecodedBytesLeft;
+            probe.SaveIncremental(new MemoryStream());
+            comparing = before - probe.Budget.DecodedBytesLeft;
+        }
+
+        using var stream = new MemoryStream();
+        stream.Write(pdf);
+        stream.Position = 0;
+        var tight = new PdfLoadOptions { Mode = PdfLoadMode.OnDemand, Limits = PdfLimits.Default with { MaxTotalDecodedBytes = opening + comparing + 1000 } };
+        using PdfDocument doc = PdfDocument.Open(stream, tight);
+
+        doc.Pages[0].Rotation = 90;
+        doc.SaveIncremental(stream);
+        long written = stream.Length;
+        doc.Pages[1].Rotation = 90;
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            var e = Assert.ThrowsExactly<PdfLimitExceededException>(() => doc.SaveIncremental(stream));
+            Assert.AreEqual(PdfLimitKind.TotalDecodedBytes, e.Limit);
+            Assert.AreEqual(written, stream.Length, "A save that cannot read the file back writes nothing.");
+        }
+
+        using PdfDocument back = PdfDocument.Open(stream.ToArray());
+        Assert.AreEqual(90, back.Pages[0].Rotation, "The first update is complete.");
+        Assert.AreEqual(0, back.Pages[1].Rotation);
+    }
+
+    [TestMethod]
+    public void AStreamDamagedAfterAnIncrementalSaveIsNotAppendedTo()
+    {
+        using var stream = new MemoryStream();
+        stream.Write(Pdf("A", "B"));
+        stream.Position = 0;
+        using PdfDocument doc = PdfDocument.Open(stream, new PdfLoadOptions { Mode = PdfLoadMode.OnDemand });
+        doc.Pages[0].Rotation = 90;
+        doc.SaveIncremental(stream);
+
+        // Someone else breaks the update's startxref offset, so the file only reads when rebuilt.
+        byte[] bytes = stream.ToArray();
+        int at = Compat.Latin1.GetString(bytes).LastIndexOf("startxref\n", StringComparison.Ordinal) + "startxref\n".Length;
+        for (; bytes[at] is >= (byte)'0' and <= (byte)'9'; at++) stream.GetBuffer()[at] = (byte)'9';
+        long length = stream.Length;
+        doc.Pages[1].Rotation = 90;
+
+        Assert.ThrowsExactly<NotSupportedException>(() => doc.SaveIncremental(stream));
+        Assert.AreEqual(length, stream.Length, "Nothing is written.");
+    }
+
+    [TestMethod]
     public void InspectChecksTheDeadlineAfterTheMetadataIsDecoded()
     {
         PdfBuilder b = PdfBuilder.Simple("A");
