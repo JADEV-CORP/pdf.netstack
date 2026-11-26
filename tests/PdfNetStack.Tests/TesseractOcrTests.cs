@@ -67,10 +67,39 @@ public sealed class TesseractOcrTests
         {
             string copy = Path.Combine(Parent, "bin");
             Directory.CreateDirectory(copy);
-            foreach (string file in Directory.GetFiles(Path.GetDirectoryName(Fake())!)) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+            string[] files = Directory.GetFiles(Path.GetDirectoryName(Fake())!);
+#if NET
+            if (!OperatingSystem.IsWindows())
+            {
+                CopyApart(files, copy);
+            }
+            else
+#endif
+            {
+                foreach (string file in files) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+            }
+
             File.WriteAllText(Path.Combine(copy, "fake-global.txt"), global);
             return Path.Combine(copy, Path.GetFileName(Fake()));
         }
+
+#if NET
+        /// <summary>
+        /// Copies with cp, a process of its own. While File.Copy writes the executable here, a
+        /// process another test starts inherits that write handle until it runs its own program,
+        /// and starting the copy in that window fails with "Text file busy" (ETXTBSY on Linux).
+        /// cp starts nothing, so the handle is closed for good once it exits.
+        /// </summary>
+        private static void CopyApart(string[] files, string folder)
+        {
+            var start = new ProcessStartInfo("cp") { UseShellExecute = false };
+            foreach (string file in files) start.ArgumentList.Add(file);
+            start.ArgumentList.Add(folder);
+            using Process cp = Process.Start(start)!;
+            cp.WaitForExit();
+            Assert.AreEqual(0, cp.ExitCode, "cp " + string.Join(" ", start.ArgumentList));
+        }
+#endif
 
         public void Dispose()
         {
