@@ -927,8 +927,8 @@ internal static class StreamRecompressor
 
             if (image.Target is null && bestCost < LossyImages.MinWorthwhileCost) return null;
 
-            // The decoders only read a JPEG or a JPEG 2000 image whose own size is the one the
-            // dictionary gives, so the plan's size is the pixels about to be decoded.
+            // The plan's size is the most pixels about to be decoded: the decoders refuse a JPEG or
+            // a JPEG 2000 image larger than that at its header, before its pixels are allocated.
             budget?.ChargeImagePixels((long)image.Width * image.Height);
 
             Result? best = null;

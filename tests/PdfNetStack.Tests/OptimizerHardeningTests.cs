@@ -1050,6 +1050,26 @@ public sealed class OptimizerHardeningTests
         }
     }
 
+#if NET
+    [TestMethod]
+    public void LossyPassDecodesNoMorePixelsThanItCharged()
+    {
+        // The dictionary says 1 by 1, the pixels the pass charges; the JPEG 2000 image holds 61 by
+        // 45 and must not be decoded past its header. (A JPEG's coefficients come from a shared
+        // pool, which allocations do not show.)
+        byte[] data = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Jpx", "gray-53.jp2"));
+        var plan = new ImagePlan(1, 1, 1, ImageCoding.Jpx, null, null, MayConvert: true);
+        var settings = new ImageSettings(null, ConvertToJpeg: true, Quality: 80, MinSsim: null, Progressive: false);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        List<LossyCandidate> candidates = LossyImages.Candidates(data, plan, settings, new Flate(CompressionLevel.Fastest, false), false, 64 << 20, out _);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.IsEmpty(candidates);
+        Assert.IsLessThan(data.Length + (8 << 10), allocated, $"Decoding allocated {allocated} bytes.");
+    }
+#endif
+
     [TestMethod]
     public void WithoutRecompressionAJpegKeepsItsBytes()
     {
