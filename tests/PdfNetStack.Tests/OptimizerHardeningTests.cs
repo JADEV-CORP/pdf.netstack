@@ -891,6 +891,20 @@ public sealed class OptimizerHardeningTests
         Assert.AreEqual(1, inspection.PageCount);
     }
 
+    [TestMethod]
+    public void TimeLimitFurtherOffThanATimerCountsStillEndsAtItsDeadline()
+    {
+        // Timers of 50 ms stand in for the 24.8 days one timer counts at most: a deadline of
+        // 500 ms is past what one of them reaches, and must still cancel the token, not before.
+        var clock = Stopwatch.StartNew();
+        Deadline deadline = Deadline.Start(new PdfLimits { Timeout = TimeSpan.FromMilliseconds(500) });
+        using var time = new PdfOptimizer.TimeLimit(deadline, TimeSpan.FromMilliseconds(50), CancellationToken.None);
+
+        Assert.IsTrue(time.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30)), "The deadline cancels the token.");
+        Assert.IsGreaterThanOrEqualTo(450, clock.ElapsedMilliseconds, "Not before the deadline.");
+        Assert.IsTrue(time.TimedOut);
+    }
+
     /// <summary>A planned stream of the work for a small image, and the work's memory gate.</summary>
     private static (StreamRecompressor.Work Work, int Stream) GatedWork()
     {

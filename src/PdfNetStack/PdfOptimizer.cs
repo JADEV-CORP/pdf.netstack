@@ -795,17 +795,45 @@ public static partial class PdfOptimizer
         };
     }
 
-    /// <summary>The caller's token, cancelled as well at a deadline, and whether the deadline did it.</summary>
-    private sealed class TimeLimit : IDisposable
+    /// <summary>
+    /// The caller's token, cancelled as well at a deadline, and whether the deadline did it. One
+    /// timer counts at most int.MaxValue milliseconds, about 24.8 days on .NET Framework: a
+    /// deadline further off is reached in steps, so a long finite <see cref="PdfLimits.Timeout"/>
+    /// still ends the call.
+    /// </summary>
+    internal sealed class TimeLimit : IDisposable
     {
+        private readonly Deadline _deadline;
+        private readonly TimeSpan _longestTimer;
         private readonly CancellationToken _caller;
         private readonly CancellationTokenSource? _timer;
         private readonly CancellationTokenSource? _linked;
+        private readonly System.Threading.Timer? _step;
 
         public TimeLimit(Deadline deadline, CancellationToken caller)
+            : this(deadline, TimeSpan.FromMilliseconds(int.MaxValue), caller)
         {
+        }
+
+        /// <param name="longestTimer">The longest wait one timer is given.</param>
+        internal TimeLimit(Deadline deadline, TimeSpan longestTimer, CancellationToken caller)
+        {
+            _deadline = deadline;
+            _longestTimer = longestTimer;
             _caller = caller;
-            _timer = deadline.NewTimer();
+            if (deadline.Remaining <= longestTimer)
+            {
+                // Infinite, without a deadline, is negative: NewTimer then gives no timer.
+                _timer = deadline.NewTimer();
+            }
+            else
+            {
+                // Created stopped, so the first step never runs before the field holds the timer.
+                _timer = new CancellationTokenSource();
+                _step = new System.Threading.Timer(static state => ((TimeLimit)state!).Step(), this, Timeout.Infinite, Timeout.Infinite);
+                _step.Change(longestTimer, Timeout.InfiniteTimeSpan);
+            }
+
             _linked = _timer is null ? null : CancellationTokenSource.CreateLinkedTokenSource(caller, _timer.Token);
             Token = _linked?.Token ?? caller;
         }
@@ -817,8 +845,25 @@ public static partial class PdfOptimizer
 
         public void Dispose()
         {
+            _step?.Dispose();
             _linked?.Dispose();
             _timer?.Dispose();
+        }
+
+        /// <summary>Waits one more step, or the rest of the time once one timer can count it.</summary>
+        private void Step()
+        {
+            try
+            {
+                TimeSpan left = _deadline.Remaining;
+                if (left > _longestTimer) _step!.Change(_longestTimer, Timeout.InfiniteTimeSpan);
+                else if (left >= TimeSpan.FromMilliseconds(1)) _timer!.CancelAfter(left);
+                else _timer!.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The call ended while this step was due.
+            }
         }
     }
 
