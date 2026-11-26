@@ -666,6 +666,19 @@ public sealed class OptimizerHardeningTests
         Assert.AreEqual(PdfLimitKind.Timeout, result.Diagnostics.Single().Limit);
     }
 
+    [TestMethod]
+    public async Task InspectingAPageTreeReadAgainThroughSharedKidsEndsAtTheTimeLimit()
+    {
+        byte[] input = SharedKidsPdf(20_000, 200_000);
+        var limits = new PdfLimits { MaxOperationsPerDocument = long.MaxValue, Timeout = TimeSpan.FromMilliseconds(500) };
+
+        Task<PdfInspection> run = Task.Run(() => PdfInspector.Inspect(input, limits));
+        Assert.AreSame(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(30))), "The count ends at the time limit.");
+        PdfLimitExceededException e = await Assert.ThrowsExactlyAsync<PdfLimitExceededException>(() => run);
+
+        Assert.AreEqual(PdfLimitKind.Timeout, e.Limit);
+    }
+
     /// <summary>A one page file whose catalog also holds <paramref name="size"/> zeros in one Flate stream.</summary>
     private static byte[] ZerosPdf(int size)
     {
