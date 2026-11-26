@@ -303,6 +303,36 @@ public sealed class StructureHardeningTests
     }
 
     [TestMethod]
+    public void EachCopyOfARepeatedPagePaintsATaggedFormOfItsOwn()
+    {
+        PdfDocument source = PdfDocument.Open(StructureImportTests.Tagged("A"));
+        PdfDocument target = PdfDocument.Create();
+        target.Pages.Import([source.Pages[1], source.Pages[1]]);
+        target.Pages.Import([source.Pages[1]]);
+
+        PdfDocument saved = StructureImportTests.Saved(target);
+        Assert.AreEqual("Document(Heading(Link),Figure),Document(Heading(Link),Figure),Document(Heading(Link),Figure)", StructureImportTests.CheckStructure(saved));
+
+        // A form the tree tags maps its content to the elements of one copy; the font maps nothing.
+        Assert.AreEqual(3, saved.Pages.Select(p => Resource(saved, p, "XObject", "X0")).Distinct().Count(), "each copy paints a form of its own");
+        Assert.AreEqual(1, saved.Pages.Select(p => Resource(saved, p, "Font", "F1")).Distinct().Count(), "the copies share the font");
+    }
+
+    [TestMethod]
+    public void ATaggedFormDuplicatedInItsDocumentIsTaggedForTheCopy()
+    {
+        PdfDocument doc = PdfDocument.Open(StructureImportTests.Tagged("A"));
+        doc.Pages.Import([doc.Pages[1]]);
+
+        PdfDocument saved = StructureImportTests.Saved(doc);
+        Assert.AreEqual("Document(P(Span),Table(TH,TD),Heading(Link),Figure),Document(Heading(Link),Figure)", StructureImportTests.CheckStructure(saved));
+    }
+
+    /// <summary>The object number of a page's resource.</summary>
+    private static int Resource(PdfDocument doc, PdfPage page, string category, string name) =>
+        ((PdfReference)doc.ResolveDictionary(doc.ResolveDictionary(page.Dictionary["Resources"])![category])![name]!).Number;
+
+    [TestMethod]
     public void ACopyOfACopyWithinTheDocumentIsTagged()
     {
         PdfDocument doc = PdfDocument.Open(StructureImportTests.Tagged("A"));
