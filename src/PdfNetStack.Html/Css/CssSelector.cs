@@ -502,7 +502,9 @@ internal sealed class AttributeCondition(string name, string op, string value, b
         {
             "" => true,
             "=" => string.Equals(actual, value, cmp),
-            "~=" => value.Length > 0 && !value.Any(IsSpace) && ContainsWord(actual, value, cmp),
+            // No check of the value for spaces: tested on every element, it would scan a long
+            // value each time, uncounted. The list's words hold none, so such a value never matches.
+            "~=" => value.Length > 0 && ContainsWord(actual, value, cmp),
             "|=" => string.Equals(actual, value, cmp) || (actual.Length > value.Length && actual[value.Length] == '-' && string.Compare(actual, 0, value, 0, value.Length, cmp) == 0),
             "^=" => value.Length > 0 && actual.StartsWith(value, cmp),
             "$=" => value.Length > 0 && actual.EndsWith(value, cmp),
