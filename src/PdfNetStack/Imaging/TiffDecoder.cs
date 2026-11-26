@@ -58,8 +58,8 @@ internal static class TiffDecoder
     public static int CountPages(byte[] data) => Directories(data).Count;
 
     /// <param name="maxPixels">
-    /// Ceiling for the page's area, at most <see cref="PngImage.MaxPixels"/>. Tiles count whole, with
-    /// their padding past the page.
+    /// Ceiling for the page's area, at most <see cref="PngImage.MaxPixels"/>. What is decoded counts
+    /// too: tiles whole, with their padding past the page, and JPEG strips or tiles at their frame size.
     /// </param>
     /// <exception cref="FormatException">The data is not a TIFF, or the page is missing, not readable or too large.</exception>
     public static TiffPage ReadPage(byte[] data, int index, long maxPixels = PngImage.MaxPixels)
@@ -329,6 +329,10 @@ internal sealed class TiffPage
         long rowBytes = DecodedImage.RowBytes(Width, samples, bits);
         var chunky = new byte[rowBytes * Height];
         int perPlane = _across * _down;
+
+        // The JPEG data of each strip or tile decodes at its own frame size, which nothing ties to
+        // the strip's: the frames share the page's pixel limit, checked before each is decoded.
+        long jpegPixels = _maxPixels;
         for (int plane = 0; plane < _planes; plane++)
         {
             for (int i = 0; i < perPlane; i++)
@@ -336,7 +340,7 @@ internal sealed class TiffPage
                 int x0 = i % _across * _chunkWidth, y0 = i / _across * _chunkHeight;
                 int rows = _tiled ? _chunkHeight : Math.Min(_chunkHeight, Height - y0);
                 int cols = Math.Min(_chunkWidth, Width - x0), used = Math.Min(rows, Height - y0);
-                byte[] chunk = DecodeChunk((plane * perPlane) + i, rows);
+                byte[] chunk = DecodeChunk((plane * perPlane) + i, rows, ref jpegPixels);
                 long chunkRow = DecodedImage.RowBytes(_chunkWidth, ChunkSamples, bits);
                 for (int r = 0; r < used; r++)
                 {
@@ -397,7 +401,7 @@ internal sealed class TiffPage
     }
 
     /// <summary>One strip or tile decompressed, unpredicted and in big endian order: exactly its rows of samples.</summary>
-    private byte[] DecodeChunk(int index, int rows)
+    private byte[] DecodeChunk(int index, int rows, ref long jpegPixels)
     {
         int width = _chunkWidth, samples = ChunkSamples;
         long rowBytes = DecodedImage.RowBytes(width, samples, Bits);
@@ -430,7 +434,7 @@ internal sealed class TiffPage
                 CcittDecoder.Decode(raw, Fax(width, rows), rows).AsSpan().CopyTo(output);
                 break;
             default:
-                DecodeJpeg(raw, output, width, rows);
+                DecodeJpeg(raw, output, width, rows, ref jpegPixels);
                 break;
         }
 
@@ -480,18 +484,19 @@ internal sealed class TiffPage
         return merged;
     }
 
-    private void DecodeJpeg(ReadOnlySpan<byte> raw, byte[] output, int width, int rows)
+    private void DecodeJpeg(ReadOnlySpan<byte> raw, byte[] output, int width, int rows, ref long pixelsLeft)
     {
         Raster raster;
         try
         {
-            raster = JpegDecoder.Decode(WithTables(raw), JpegColorTransform, Math.Min(Compat.MaxArrayLength, PngImage.MaxPixels * 4), _maxPixels);
+            raster = JpegDecoder.Decode(WithTables(raw), JpegColorTransform, Math.Min(Compat.MaxArrayLength, PngImage.MaxPixels * 4), pixelsLeft);
         }
         catch (JpegFormatException e)
         {
             throw new FormatException("TIFF JPEG data is damaged: " + e.Message, e);
         }
 
+        pixelsLeft -= (long)raster.Width * raster.Height;
         if (raster.Channels != Samples) throw new FormatException("TIFF JPEG data does not match the page's samples.");
         int n = raster.Channels, w = Math.Min(width, raster.Width), h = Math.Min(rows, raster.Height);
         for (int y = 0; y < h; y++) Array.Copy(raster.Samples, (long)y * raster.Width * n, output, (long)y * width * n, (long)w * n);
