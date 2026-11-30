@@ -152,9 +152,28 @@ internal sealed partial class LayoutEngine
         // are what nested shrink-to-fit, flex and table sizing can multiply.
         Budget.Layout(1);
         if (box is ReplacedBox replaced) return LayoutReplacedBlock(replaced, cbX, cbWidth, cursorY, pending, cbHeight);
-        if (box is TableBox table) return LayoutTable(table, cbX, cbWidth, cursorY, pending, shrink: false);
-        if (box is FlexBox flex) return LayoutFlex(flex, cbX, cbWidth, cursorY, pending, cbHeight, forcedWidth);
-        if (box is GridBox grid) return LayoutGrid(grid, cbX, cbWidth, cursorY, pending, cbHeight, forcedWidth);
+        if (box is TableBox or FlexBox or GridBox)
+        {
+            // A positioned table, flex or grid container is the containing block of its absolute
+            // descendants, as a positioned block is below: they wait in its own list until its
+            // padding box is final.
+            bool holds = IsPositioned(box);
+            if (holds) _positioned.Push([]);
+            Placed placed = box switch
+            {
+                TableBox table => LayoutTable(table, cbX, cbWidth, cursorY, pending, shrink: false),
+                FlexBox flex => LayoutFlex(flex, cbX, cbWidth, cursorY, pending, cbHeight, forcedWidth),
+                _ => LayoutGrid((GridBox)box, cbX, cbWidth, cursorY, pending, cbHeight, forcedWidth),
+            };
+
+            if (holds)
+            {
+                BoxFragment f = placed.Fragment;
+                LayoutPending(_positioned.Pop(), f, f.X + f.Border.Left, f.Y + f.Border.Top, f.Width - f.Border.Horizontal, f.Height - f.Border.Vertical);
+            }
+
+            return placed;
+        }
 
         ComputedStyle style = box.Style;
         Edges margin = BoxMetrics.Margins(style, cbWidth);
