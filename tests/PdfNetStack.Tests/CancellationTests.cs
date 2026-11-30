@@ -116,13 +116,14 @@ public sealed class CancellationTests
         foreach (PdfDocument doc in new[] { ManyOperators(20_000), ManyLines(2_000, 3) })
         {
             IReadOnlyList<PdfLetter> letters = doc.Pages[0].GetLetters();
-            int lines = TextLayout.Lines(letters, () => { }).Count;
             int checks = 0;
 
             string text = TextLayout.Text(letters, () => checks++);
 
+            // At least once every few thousand letters, but not for every letter or line.
             Assert.AreEqual(doc.Pages[0].ExtractText(), text);
-            Assert.IsGreaterThanOrEqualTo(Math.Max(lines, letters.Count / 4096), checks, $"{checks} checks for {letters.Count} letters in {lines} lines.");
+            Assert.IsGreaterThanOrEqualTo(letters.Count / 4096, checks, $"{checks} checks for {letters.Count} letters.");
+            Assert.IsLessThanOrEqualTo(letters.Count / 256, checks, $"{checks} checks for {letters.Count} letters.");
             Assert.ThrowsExactly<OperationCanceledException>(() => TextLayout.Lines(letters, () => throw new OperationCanceledException()));
         }
     }
