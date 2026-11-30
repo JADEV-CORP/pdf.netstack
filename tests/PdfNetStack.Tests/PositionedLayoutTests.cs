@@ -34,6 +34,22 @@ public sealed class PositionedLayoutTests
     }
 
     [TestMethod]
+    public void AnAbsoluteFlexContainerHoldsTheAbsoluteBoxesOfItsItems()
+    {
+        // Found by random documents: an absolute flex container, an item, an absolute box in it.
+        _ = Layout("""<div style="display:flex;position:absolute"><div><div style="position:absolute"></div></div></div>""", Bare);
+
+        BoxFragment root = Layout("""
+            <div style="display: flex; position: absolute; left: 40px; top: 30px; width: 200px; height: 100px">
+              <div><div id=inner style="position: absolute; left: 7px; top: 5px; width: 10px; height: 10px"></div></div>
+            </div>
+            """, Bare);
+        BoxFragment inner = ById(root, "inner");
+        Assert.AreEqual(47, inner.X, Tolerance, "placed against the flex container, its nearest positioned ancestor");
+        Assert.AreEqual(35, inner.Y, Tolerance);
+    }
+
+    [TestMethod]
     public void StacksFloatsSideBySideThenBelow()
     {
         BoxFragment root = Layout("""
