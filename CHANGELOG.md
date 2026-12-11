@@ -44,6 +44,18 @@
   a small area and threw `OverflowException`; TIFF tiles were decoded whole, padding past the page
   included, and JPEG strips or tiles at their own frame size, both outside the pixel limit (a 16 KB
   TIFF ran past the time limit).
+- Fixed, found by fuzzing: text extraction weighed every candidate column gap by reading the whole
+  region again, and in right to left lines searched outward from every digit, neutral and
+  terminator, both quadratic in the page (a 20 KB file took 3.7 s); a damaged run of `[` in content
+  or in a ToUnicode CMap was parsed again from every bracket in it; an image whose `/Filter` array
+  holds something other than a name made listing the page's images throw
+  `StreamDecodeException`, and is now listed, with `Decode` raising `PdfFormatException`;
+  OpenType shaping sized arrays from ligature and context counts in the font before checking them
+  against the text, and tried a damaged GSUB or GPOS subtable again at every glyph. A damaged
+  subtable is now skipped for the rest of that shaping run.
+- `PdfSignatureInfo.IsIntact` is documented as covering the revision a signature signed. Content
+  appended after it is reported by `CoversWholeDocument`; neither checks later changes against the
+  signature's DocMDP or FieldMDP permissions.
 - Fixed: `PdfLimits.Timeout` and the token of text extraction now also cover laying out the lines,
   so a page at the letter limit stops in time; `PdfAcroForm.Flatten` observes its token while it
   finds each widget's page; clearing a single choice field under a parent with a value wrote an
