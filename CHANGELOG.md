@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+- Changed: when `HtmlConverterOptions.MaxPages` is not set, the page limit scales with the input:
+  500 pages plus one per 1024 characters of the HTML, at most 10000, the fixed default until now.
+  A page costs tens of kilobytes however it was made, and a few characters could make thousands
+  of them. A document of more than 500 pages with less than about 1 KB of HTML per page, such as
+  a run of labels, now ends with `HtmlConversionException` until `MaxPages` is set. A value that
+  is set applies as before.
+- Fixed: an `@page` `size` value that CSS does not allow, such as `A4 8px` or one with stray text
+  in it, now drops the declaration, so an earlier size applies. Lengths were picked out of it,
+  which could make a page a few pixels wide.
+- Fixed, found by fuzzing: a 604 byte JBIG2 halftone region allocated 101 MB and a 777 byte one 82
+  MB. MMR decoding sized two row buffers by the claimed width, up to a million columns, for every
+  gray plane, and took an end of line where a mode code belongs for a vertical change, which
+  filled the row to its right edge without reading a bit. The buffers now grow with the changes
+  decoded and such a code ends the row: 0.7 MB and 6.5 MB.
+- Fixed, found by fuzzing: six JPEG 2000 codestreams of 98 to 247 bytes allocated 67 to 80 MB of
+  precinct arrays before the tile's precinct count was checked, and now stop at the count within
+  21 MB. A 560 byte one built 243,712 code-blocks of 8 by 8 for a tile of 1 by 1,048,576 samples,
+  within the count per tile, and allocated 69 MB. Precincts and code-blocks are now paid out of
+  one allowance per image, from what the decode limit leaves beside the image's planes, and it
+  stops at 14 MB.
+- Fixed, found by fuzzing: ten HTML documents of 1 to 2.4 KB made 1,838 to 6,286 pages, or ran to
+  10000, and allocated 67 to 280 MB, through a broken `@page` size or a border clamped to a
+  million px. They now end with `HtmlConversionException` within 6 MB.
+- Fixed, found by fuzzing: a 2,384 byte WOFF font declaring a 64 MB table allocated it before its
+  data ran out. WOFF tables now grow with the data inflated, as WOFF2 tables already did.
+
 ## 1.3.0 (2026-12-11)
 
 - `PdfLimits` bounds the work a whole document may cause; until now every limit applied to one
