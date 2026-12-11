@@ -126,7 +126,11 @@ public sealed class PdfSignatureInfo
     /// <summary>Why verification failed, or null.</summary>
     public string? Problem { get; internal set; }
 
-    /// <summary>The signed content is intact and the signature is cryptographically valid. Trust in the certificate is a separate decision.</summary>
+    /// <summary>
+    /// The signed content is intact and the signature is cryptographically valid. This holds for the
+    /// revision that was signed: content appended after it is reported by <see cref="CoversWholeDocument"/>.
+    /// Trust in the certificate is a separate decision.
+    /// </summary>
     public bool IsIntact => DigestMatches && SignatureValid;
 }
 

@@ -83,7 +83,7 @@ signature verifies with the certificate's public key.
 
 | `PdfSignatureInfo` | Meaning |
 |---|---|
-| `IsIntact` | The signed content is intact and the signature is cryptographically valid |
+| `IsIntact` | The revision it signed is intact and the signature is cryptographically valid |
 | `DigestMatches`, `SignatureValid` | The two checks behind `IsIntact` |
 | `CoversWholeDocument` | Nothing was appended after this signature |
 | `Problem` | Why verification failed, or null |
@@ -179,6 +179,11 @@ Each signature is appended in its own incremental update that matches the file's
 style, so earlier signatures stay valid. After a second signature, the first one reports
 `IsIntact` true and `CoversWholeDocument` false: it is valid for the revision it signed, and
 something was added after it.
+
+A file is unchanged since a signature only when that signature reports both `IsIntact` and
+`CoversWholeDocument`. When something was appended, PdfNetStack does not yet check it against the
+signature's DocMDP or FieldMDP permissions, so decide in your own code which later changes you accept:
+a later signature or a document timestamp, for example.
 
 ```csharp sample="signatures-sign.cs" region="countersign"
 ```

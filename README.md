@@ -534,7 +534,7 @@ signed = PdfSigner.AddDocumentTimestamp(signed, tsa);                      // B-
 
 var options = new PdfValidationOptions { TrustAnchors = [rootCa] };
 foreach (PdfSignatureInfo s in PdfSigner.Verify(signed, options))
-    Console.WriteLine($"{s.FieldName}: intact {s.IsIntact}, certificates {s.Validation?.Status}");
+    Console.WriteLine($"{s.FieldName}: intact {s.IsIntact}, whole file {s.CoversWholeDocument}, certificates {s.Validation?.Status}");
 ```
 
 Signing appends an incremental update, so earlier signatures stay valid, and writes a CAdES
