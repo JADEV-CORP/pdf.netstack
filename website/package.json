@@ -18,14 +18,17 @@
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.10",
     "@astrojs/mdx": "8.1.6",
-    "@astrojs/starlight": "0.43.1",
+    "@astrojs/starlight": "0.43.2",
     "astro": "7.4.13",
     "astro-og-canvas": "0.13.3",
-    "starlight-links-validator": "0.27.0",
+    "starlight-links-validator": "0.27.1",
     "unist-util-visit": "5.2.0"
   },
   "devDependencies": {
     "@fontsource/inter": "5.3.0",
     "@fontsource/noto-sans-arabic": "5.3.0"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   }
 }
