@@ -436,6 +436,8 @@ corpus above can.
 - [Large files](/guides/large-files/): open on demand and save incremental updates
 - [Linearize a PDF for fast web view](/recipes/linearize-pdf/)
 - [Encryption](/guides/encryption/): protect a document and open a protected one
+- [Dependency injection and telemetry](/guides/dependency-injection/): the optimizer as a service
+  in ASP.NET Core, with OpenTelemetry
 - [Reduce PDF size for email](/recipes/reduce-pdf-size/) and
   [Downsample images in a PDF](/recipes/downsample-pdf-images/)
 - [Edit pages](/guides/edit-pages/): saving an edited document runs the optimizer too
