@@ -151,7 +151,7 @@ public static class HtmlConverter
         BlockBox root = builder.Build(doc);
         var running = new RunningElements(builder.Running, builder.PageCounters, resolver, fonts, resources.LoadImage, budget);
         var master = new PageMaster(resolver, root.Style, options.PageStyle);
-        List<PageRun> runs = LayoutRuns(root, master, fonts, options.MaxPages, budget);
+        List<PageRun> runs = LayoutRuns(root, master, fonts, options.PagesFor(html), budget);
 
         var pdf = PdfDocument.Create();
         Metadata(pdf, doc);
@@ -460,7 +460,7 @@ public static class HtmlConverter
                 Tagged = options.Tagged,
                 SaveOptions = options.SaveOptions,
                 Hyphenators = options.Hyphenators,
-                MaxPages = options.MaxPages,
+                MaxPagesSetting = options.MaxPagesSetting,
                 MaxStyleWork = options.MaxStyleWork,
                 MaxLayoutWork = options.MaxLayoutWork,
                 ResourceLoaderAsync = options.ResourceLoaderAsync,

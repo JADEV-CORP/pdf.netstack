@@ -167,9 +167,11 @@ conversions of HTML from users with a timeout and in a process with a memory lim
 Sizes are bounded too. Computed lengths (margins, padding, borders, widths, line heights, letter
 and word spacing) are clamped to a million px either way, percentages to a million percent,
 font sizes to 10000px as in browsers, unitless line heights to 1000, and page sizes to PDF's
-largest page (14400 points a side). A conversion produces at most `MaxPages` pages (10000 by
-default); a document that needs more ends with `HtmlConversionException` rather than using
-memory without bound. Raise `MaxPages` for documents that are genuinely that long.
+largest page (14400 points a side). A conversion produces at most `MaxPages` pages; a document
+that needs more ends with `HtmlConversionException` rather than using memory without bound. When
+`MaxPages` is not set, the limit scales with the input: 500 pages plus one per 1024 characters of
+the HTML, at most 10000. Set `MaxPages` for documents that are genuinely that long with little
+HTML per page, such as a run of labels.
 
 ## Fonts
 
