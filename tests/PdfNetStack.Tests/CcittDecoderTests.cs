@@ -145,6 +145,21 @@ public sealed class CcittDecoderTests
     }
 
     [TestMethod]
+    public void ACodeThatIsNoModeReadsAsNoMode()
+    {
+        // EOL where a mode code should be. It read as -1, which is also VL1: the row readers took
+        // it as a vertical change and, reading no bits, recorded changes up to the right edge.
+        var eol = new CcittDecoder.BitReader(new byte[] { 0x00, 0x10 });
+        Assert.AreEqual(CcittDecoder.NoMode, CcittDecoder.ReadMode(ref eol));
+        Assert.AreEqual(0, eol.Position);
+
+        // VL1, 010, is still -1.
+        var vl1 = new CcittDecoder.BitReader(new byte[] { 0b0100_0000 });
+        Assert.AreEqual(-1, CcittDecoder.ReadMode(ref vl1));
+        Assert.AreEqual(3, vl1.Position);
+    }
+
+    [TestMethod]
     [DoNotParallelize] // timing: parallel tests would slow the measured code on a small runner
     public void SurvivesHostileData()
     {
