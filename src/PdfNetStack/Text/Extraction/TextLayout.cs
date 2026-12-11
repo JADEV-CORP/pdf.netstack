@@ -197,6 +197,13 @@ internal static class TextLayout
         private readonly int[] _positions = new int[boxes.Length];
         private readonly Box[] _moved = new Box[boxes.Length];
 
+        // Distinct lines and characters of the boxes before and from each position, for Columns.
+        private readonly int[] _linesBefore = new int[boxes.Length + 1];
+        private readonly int[] _linesFrom = new int[boxes.Length + 1];
+        private readonly int[] _charsBefore = new int[boxes.Length + 1];
+        private readonly int[] _charsFrom = new int[boxes.Length + 1];
+        private readonly HashSet<long> _lineKeys = [];
+
         public void Cut(int from, int to, int depth, List<List<int>> result)
         {
             // Each cut sorts its region up to three times: its boxes are the work.
@@ -255,12 +262,13 @@ internal static class TextLayout
         {
             for (int i = from; i < to; i++) _keys[i] = boxes[i].U0;
             Sort(from, to);
+            CountLines(from, to, em);
             double reach = double.MinValue, widest = 0;
             int split = -1;
             for (int i = from; i < to; i++)
             {
                 double gap = boxes[i].U0 - reach;
-                if (i > from && gap >= em && gap > widest && Prose(from, i, em) && Prose(i, to, em)) (widest, split) = (gap, i);
+                if (i > from && gap >= em && gap > widest && ProseBefore(i) && ProseFrom(i)) (widest, split) = (gap, i);
                 reach = Math.Max(reach, boxes[i].U1);
             }
 
@@ -275,21 +283,44 @@ internal static class TextLayout
         }
 
         /// <summary>
-        /// Whether letters [from, to) form a column of prose: enough lines, each long enough. Counted
-        /// in characters, since an ActualText span is one letter for a whole run.
+        /// Counts the distinct lines of every prefix and every suffix of the region in two passes, so
+        /// that <see cref="ProseBefore"/> and <see cref="ProseFrom"/> answer for any split without reading the region again: a region
+        /// with many widening gaps would otherwise read it once per gap, quadratic in its boxes.
         /// </summary>
-        private bool Prose(int from, int to, double em)
+        private void CountLines(int from, int to, double em)
         {
-            var lines = new HashSet<long>();
-            int chars = 0;
+            _lineKeys.Clear();
+            _linesBefore[from] = 0;
+            _charsBefore[from] = 0;
             for (int i = from; i < to; i++)
             {
-                lines.Add(Key(boxes[i].V0, em));
-                chars += boxes[i].Chars;
+                _lineKeys.Add(Key(boxes[i].V0, em));
+                _linesBefore[i + 1] = _lineKeys.Count;
+                _charsBefore[i + 1] = _charsBefore[i] + boxes[i].Chars;
             }
 
-            return lines.Count >= MinColumnLines && chars / lines.Count >= MinLettersPerLine;
+            _lineKeys.Clear();
+            _linesFrom[to] = 0;
+            _charsFrom[to] = 0;
+            for (int i = to - 1; i >= from; i--)
+            {
+                _lineKeys.Add(Key(boxes[i].V0, em));
+                _linesFrom[i] = _lineKeys.Count;
+                _charsFrom[i] = _charsFrom[i + 1] + boxes[i].Chars;
+            }
         }
+
+        /// <summary>
+        /// Whether the boxes from the region's start up to <paramref name="split"/> form a column of
+        /// prose: enough lines, each long enough. Counted in characters, since an ActualText span is
+        /// one letter for a whole run.
+        /// </summary>
+        private bool ProseBefore(int split) => IsProse(_linesBefore[split], _charsBefore[split]);
+
+        /// <summary>Whether the boxes from <paramref name="split"/> to the region's end form a column of prose.</summary>
+        private bool ProseFrom(int split) => IsProse(_linesFrom[split], _charsFrom[split]);
+
+        private static bool IsProse(int lines, int chars) => lines >= MinColumnLines && chars / lines >= MinLettersPerLine;
 
         /// <summary>
         /// Bands parted by gaps across the whole region of at least 0.8 em, from the top down, as
