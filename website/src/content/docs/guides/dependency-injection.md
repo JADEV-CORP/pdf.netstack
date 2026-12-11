@@ -67,8 +67,9 @@ calling `AddPdfNetStack` again adds to the options without registering anything 
 
 `PdfNetStackOptions.Limits` defaults to `PdfLimits.Untrusted` (256 MiB in, 60 seconds a call), not
 to the library's `PdfLimits.Default`, since a host usually processes files it did not make. These
-limits replace the optimizer's own `Limits` for every run, so set them under `PdfNetStack:Limits`:
-keys under `PdfNetStack:Optimizer:Limits` have no effect. See
+limits replace the optimizer's own `Limits` for every run, so set them under `PdfNetStack:Limits`.
+A key under `PdfNetStack:Optimizer:Limits` throws `InvalidOperationException` when the options are
+first read. See
 [Resource limits](/concepts/resource-limits/).
 
 The same limits are registered as `IOptions<PdfLimits>` for code that opens documents itself:

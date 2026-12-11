@@ -49,7 +49,8 @@ public static class PdfNetStackServiceCollectionExtensions
     /// <see cref="PdfNetStackOptions.SectionName"/>: <c>Optimizer</c> holds
     /// <see cref="PdfOptimizerOptions"/> properties (and <c>Preset</c>: Default, Balanced or
     /// Smallest) and <c>Limits</c> <see cref="PdfLimits"/> ones. A reloaded configuration applies to
-    /// the next optimization.
+    /// the next optimization through <see cref="IPdfOptimizer"/>. <c>IOptions&lt;PdfOptimizerOptions&gt;</c>
+    /// and <c>IOptions&lt;PdfLimits&gt;</c> keep the values first read.
     /// </summary>
     /// <remarks>
     /// Keys are read explicitly, without reflection, so the binding is safe under trimming and
