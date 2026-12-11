@@ -211,18 +211,19 @@ internal static class Paginator
     /// <param name="start">Where the pages start, when the canvas holds content before them that other pages show.</param>
     /// <param name="last">The box whose end is the end of the pages, when content after it shows on other pages.</param>
     /// <exception cref="HtmlConversionException">The canvas needs more than <paramref name="maxPages"/> pages.</exception>
-    public static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start = null, BoxFragment? last = null)
+    public static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start = null, BoxFragment? last = null) =>
+        Paginate(root, pageHeight, maxPages, start, last, out _);
+
+    /// <inheritdoc cref="Paginate(BoxFragment, Func{int, double}, int, double?, BoxFragment?)"/>
+    /// <param name="steps">The breaks and ranges looked at, so tests can check the work grows with the breaks, not with breaks times pages.</param>
+    internal static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start, BoxFragment? last, out long steps)
     {
         var candidates = new List<Candidate>();
         var avoid = new List<(double Top, double Bottom)>();
         var repeats = new List<Repeat>();
         Collect(root, candidates, avoid, repeats);
-        foreach (Candidate c in candidates)
-        {
-            if (avoid.Any(r => c.Break > r.Top + Epsilon && c.Break < r.Bottom - Epsilon)) c.Avoid = true;
-        }
-
         candidates.Sort((x, y) => x.Break.CompareTo(y.Break));
+        steps = MarkAvoided(candidates, avoid);
         double end = ContentBottom(root);
         if (last is not null)
         {
@@ -236,6 +237,7 @@ internal static class Paginator
         double top = start ?? root.Y;
         (double first, double final) = Content(root, top);
         candidates.RemoveAll(c => c.Forced && (c.Break <= first + Epsilon || c.Break >= final - Epsilon));
+        var breaks = new Breaks(candidates);
         var slices = new List<Slice>();
         while (top < end - Epsilon || slices.Count == 0)
         {
@@ -253,16 +255,14 @@ internal static class Paginator
             if (headers.Sum(h => h.Advance) > height / 2) headers.Clear();
             double limit = top + height - headers.Sum(h => h.Advance);
 
-            Candidate? forced = candidates.FirstOrDefault(c => c.Forced && c.Break > top + Epsilon && c.Break <= limit + Epsilon && c.Resume > top + Epsilon);
+            Candidate? forced = breaks.Forced(top, limit);
             if (forced is null && limit >= end - Epsilon)
             {
                 slices.Add(new Slice(top, Math.Max(end, top), headers));
                 break;
             }
 
-            Candidate? chosen = forced
-                ?? candidates.LastOrDefault(c => !c.Avoid && Fits(c, top, limit))
-                ?? candidates.LastOrDefault(c => Fits(c, top, limit));
+            Candidate? chosen = forced ?? breaks.Fitting(top, limit);
             if (chosen is null)
             {
                 // Nothing breakable fits: cut through, so a tall image or line spans pages.
@@ -275,11 +275,131 @@ internal static class Paginator
             top = chosen.Resume;
         }
 
+        steps += breaks.Steps;
         return slices;
     }
 
     private static bool Fits(Candidate c, double top, double limit) =>
         !c.Forced && c.Break > top + Epsilon && c.Break <= limit + Epsilon && c.Resume > top + Epsilon;
+
+    /// <summary>
+    /// Marks the breaks inside a range kept whole, in one pass over both: <paramref name="candidates"/>
+    /// in canvas order, the ranges by their top. A break is inside when a range that starts above
+    /// it reaches past it. Returns the breaks and ranges looked at.
+    /// </summary>
+    private static long MarkAvoided(List<Candidate> candidates, List<(double Top, double Bottom)> avoid)
+    {
+        // Open intervals, as a break at the very top or bottom of a range is outside it. Empty ones,
+        // NaN included, hold no break.
+        var ranges = new List<(double From, double To)>(avoid.Count);
+        foreach ((double rangeTop, double rangeBottom) in avoid)
+        {
+            double from = rangeTop + Epsilon, to = rangeBottom - Epsilon;
+            if (from < to) ranges.Add((from, to));
+        }
+
+        ranges.Sort((x, y) => x.From.CompareTo(y.From));
+        int next = 0;
+        double reach = double.NegativeInfinity;
+        foreach (Candidate c in candidates)
+        {
+            while (next < ranges.Count && ranges[next].From < c.Break) reach = Math.Max(reach, ranges[next++].To);
+            if (c.Break < reach) c.Avoid = true;
+        }
+
+        return candidates.Count + ranges.Count;
+    }
+
+    /// <summary>
+    /// The breaks of a canvas in order, searched per page: a binary search finds the breaks
+    /// between the page's top and limit, and the last one wanted among them is a lookup, so a page
+    /// looks at a few breaks rather than all of them.
+    /// </summary>
+    private sealed class Breaks
+    {
+        private readonly List<Candidate> _all;
+        private readonly List<Candidate> _forced;
+
+        // For each break, the last break at or before it that is not forced and not avoided, or
+        // only not forced; -1 when there is none.
+        private readonly int[] _preferred;
+        private readonly int[] _unforced;
+
+        /// <param name="sorted">The breaks in canvas order, as sorted by their position (NaN first).</param>
+        public Breaks(List<Candidate> sorted)
+        {
+            _all = sorted;
+            _forced = sorted.Where(c => c.Forced).ToList();
+            _preferred = new int[sorted.Count];
+            _unforced = new int[sorted.Count];
+            int preferred = -1, unforced = -1;
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                if (!sorted[i].Forced)
+                {
+                    unforced = i;
+                    if (!sorted[i].Avoid) preferred = i;
+                }
+
+                _preferred[i] = preferred;
+                _unforced[i] = unforced;
+            }
+        }
+
+        /// <summary>The breaks looked at so far, binary search steps included.</summary>
+        public long Steps { get; private set; }
+
+        /// <summary>The first forced break on a page from <paramref name="top"/> to <paramref name="limit"/>.</summary>
+        public Candidate? Forced(double top, double limit)
+        {
+            for (int i = Below(_forced, 0, top); i < _forced.Count && _forced[i].Break <= limit + Epsilon; i++)
+            {
+                Steps++;
+                if (_forced[i].Resume > top + Epsilon) return _forced[i];
+            }
+
+            return null;
+        }
+
+        /// <summary>The lowest break that fits a page, one not avoided if there is any.</summary>
+        public Candidate? Fitting(double top, double limit)
+        {
+            int first = Below(_all, 0, top);
+            int end = Below(_all, first, limit);
+            return Last(_preferred, first, end, top, limit) ?? Last(_unforced, first, end, top, limit);
+        }
+
+        /// <summary>The last break from first to end, among those <paramref name="previous"/> links, that fits the page.</summary>
+        private Candidate? Last(int[] previous, int first, int end, double top, double limit)
+        {
+            // Breaks outside the range cannot fit; Fits checks the ones in it, where the next page
+            // would resume included.
+            for (int i = end > first ? previous[end - 1] : -1; i >= first; i = i > 0 ? previous[i - 1] : -1)
+            {
+                Steps++;
+                if (Fits(_all[i], top, limit)) return _all[i];
+            }
+
+            return null;
+        }
+
+        /// <summary>The first break at or after <paramref name="from"/> that is more than Epsilon below <paramref name="y"/>, or the count.</summary>
+        private int Below(List<Candidate> breaks, int from, double y)
+        {
+            // In canvas order the test turns true once and stays true: a NaN break sorts first
+            // and is below nothing.
+            int low = from, high = breaks.Count;
+            while (low < high)
+            {
+                Steps++;
+                int middle = low + ((high - low) / 2);
+                if (breaks[middle].Break > y + Epsilon) high = middle;
+                else low = middle + 1;
+            }
+
+            return low;
+        }
+    }
 
     private static bool IsForced(string value) => value is "page" or "left" or "right" or "recto" or "verso";
 
