@@ -99,7 +99,8 @@ Pass a `PdfOptimizerOptions` to change the defaults.
 | `JpegQuality` | null | 1 to 100, libjpeg scale. Lossy: requantizes JPEG images, and sets the quality of new JPEGs |
 | `MaxImageDpi` | null | 1.1. Downsamples images drawn above 1.5 times this resolution. Lossy |
 | `MaxBilevelImageDpi` | null | 1.2. The same for bilevel images, in place of `MaxImageDpi`; null uses `MaxImageDpi`. Lossy |
-| `ConvertImagesToJpeg` | false | 1.1. Photographic raw images to JPEG at `JpegQuality`. Lossy |
+| `ConvertImagesToJpeg` | false | 1.1. Photographic raw and JPEG 2000 images to JPEG at `JpegQuality`. Lossy |
+| `QuantizeImages` | false | 1.1. Reduces raw 8 bit RGB images to a palette of at most 256 colors. Lossy |
 | `MinImageSsim` | null | 1.1. Quality gate, 0 to 1: any lossy image change below this SSIM is dropped |
 | `Verify` | true | Disable only for inputs you already trust |
 | `AllowIncrementalUpdates` | false | Flattens edit history into one revision |
@@ -108,6 +109,7 @@ Pass a `PdfOptimizerOptions` to change the defaults.
 | `OptimizeEncryptedFiles` | true | 1.4. Rewrites encrypted files that open, and encrypts them again as they were, see [Encrypted files](#encrypted-files) |
 | `Password` | null | 1.4. User or owner password for encrypted inputs; the empty user password is tried too |
 | `Limits` | `PdfLimits.Default` | 1.3. What one run may cost in total; a run that reaches a limit returns the input with `LimitExceeded`. See [Resource limits](/concepts/resource-limits/) |
+| `Streaming` | false | 1.1. Reads the source on demand and writes the rewrite to a temporary file, so memory does not follow the file size. Not with `Linearize`. See [Large files](/guides/large-files/) |
 | `RemovePageThumbnails` | false | Not lossless |
 | `RemovePieceInfo` | false | Not lossless for the authoring application, invisible to viewers |
 | `MaxInputBytes` | 1 GiB | Larger inputs are returned unchanged |
@@ -208,11 +210,13 @@ identical as before. The method is on the [fidelity](/concepts/fidelity/) page.
 
 ### What is left alone
 
-Masks, images with a color key mask or a /Matte soft mask, bilevel, indexed, 16 bit, Lab,
-Separation and DeviceN images keep their size, and so do images reachable from anything the
-measurement does not walk, such as Type 3 glyphs and thumbnails. JPEG 2000, JBIG2 and CCITT images
-are never changed. A JPEG with a color key mask is never requantized, since the key matches exact
-sample values.
+Masks, images with a color key mask or a /Matte soft mask, indexed, 16 bit, Lab, Separation and
+DeviceN images, and JPEG 2000 images other than gray or RGB keep their size, and so do images
+reachable from anything the measurement does not walk, such as Type 3 glyphs and thumbnails.
+Bilevel images, raw, CCITT or JBIG2, are reduced by `MaxImageDpi` or `MaxBilevelImageDpi` and stay
+bilevel. A gray or RGB JPEG 2000 image that is reduced becomes a JPEG at `JpegQuality`, or
+lossless samples without it, since the optimizer does not write JPEG 2000. A JPEG with a color key
+mask is never requantized, since the key matches exact sample values.
 
 These options were measured on synthetic files made by `tools/make_lossy_corpus.py`, not on a real
 corpus. The corpus results below are for the lossless passes only.
@@ -415,9 +419,11 @@ corpus above can.
 
 ## Limits
 
-- Lossy image options handle 8 bit gray, RGB and CMYK images, raw or JPEG. JPEG 2000, JBIG2,
-  CCITT, 16 bit, indexed, Lab, Separation and DeviceN images keep their resolution, and images
-  inside Type 3 glyphs are never downsampled. The quality gate measures luminance only.
+- Lossy image options handle 8 bit gray, RGB and CMYK images, raw or JPEG. `MaxImageDpi` also
+  reduces gray and RGB JPEG 2000 images and bilevel images, which stay bilevel, and
+  `ConvertImagesToJpeg` also takes gray and RGB JPEG 2000 images. 16 bit, indexed, Lab, Separation
+  and DeviceN images keep their resolution, and images inside Type 3 glyphs are never downsampled.
+  The quality gate measures luminance only.
 - Arithmetic coded, 12 bit, lossless and hierarchical JPEGs, JPEGs with more than 64 scans, and
   damaged JPEG data are carried over untouched.
 - Font subsetting covers fully embedded TrueType and CFF programs. OpenType programs

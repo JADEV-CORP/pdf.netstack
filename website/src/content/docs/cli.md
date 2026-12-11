@@ -247,7 +247,7 @@ Optimizer options apply to `optimize`, `batch` and, where they make sense, to `v
 | `--jpeg-quality <1-100>` | Requantize JPEG images, and the quality of new JPEGs (lossy) | `JpegQuality` |
 | `--max-dpi <n>` | 1.1. Downsample images drawn above 1.5 times n dpi to n (lossy) | `MaxImageDpi` |
 | `--max-bilevel-dpi <n>` | 1.2. The same for bilevel images, in place of `--max-dpi` (lossy) | `MaxBilevelImageDpi` |
-| `--to-jpeg` | 1.1. Re-encode photographic raw images as JPEG at `--jpeg-quality` (lossy) | `ConvertImagesToJpeg` |
+| `--to-jpeg` | 1.1. Re-encode photographic raw and JPEG 2000 images as JPEG at `--jpeg-quality` (lossy) | `ConvertImagesToJpeg` |
 | `--quantize` | 1.1. Reduce raw RGB images to a palette when that stays faithful (lossy) | `QuantizeImages` |
 | `--preset <balanced\|smallest>` | 1.1. A ready set of lossy options; options after it change it | `PdfOptimizerOptions.Balanced`, `Smallest` |
 | `--min-ssim <0-1>` | 1.1. Keep any image whose lossy change falls below this SSIM | `MinImageSsim` |
@@ -297,8 +297,8 @@ is the input.
 
 - The tool works on files only; it has no stdin or stdout mode.
 - Lossy options handle 8 bit gray, RGB and CMYK images, raw or JPEG; `--to-jpeg` needs
-  `--jpeg-quality`. JPEG 2000, JBIG2, CCITT, 16 bit, indexed, Lab, Separation and DeviceN images
-  keep their resolution.
+  `--jpeg-quality`. `--max-dpi` also reduces gray and RGB JPEG 2000 images and bilevel images,
+  which stay bilevel. 16 bit, indexed, Lab, Separation and DeviceN images keep their resolution.
 - By default the optimizer holds each document in memory while it processes it. For large image
   heavy files, lower `--threads` or `--jobs`, or use `--streaming`, which keeps memory bounded
   and needs room for the output in the temporary folder next to it. See
