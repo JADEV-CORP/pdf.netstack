@@ -27,7 +27,8 @@ app.MapPost("/compress", async (HttpRequest request, HttpResponse response, IPdf
 ```
 
 Keys are the properties of `PdfOptimizerOptions` and `PdfLimits`. A key that names no option, or a
-value that does not parse, fails at startup with the key's path. Binding reads each key
+value that does not parse, throws with the key's path when the options are first read.
+`Optimizer:Limits` is refused the same way: set limits under `Limits`. Binding reads each key
 explicitly, without reflection, so it is safe under trimming and Native AOT. Options can also be
 set in code: `AddPdfNetStack(o => o.Optimizer = o.Optimizer with { Linearize = true })`.
 

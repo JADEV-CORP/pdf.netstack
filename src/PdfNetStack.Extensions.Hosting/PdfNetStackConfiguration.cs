@@ -13,7 +13,8 @@ namespace PdfNetStack.Extensions.Hosting;
 /// Keys match the property names, case-insensitively. Under <c>Optimizer</c>, <c>Preset</c> picks
 /// the starting point (Default, Balanced or Smallest) the other keys change. A key that names no
 /// property, or a value that does not parse, throws <see cref="InvalidOperationException"/> naming
-/// the key, so a typo in configuration fails at startup instead of being ignored.
+/// the key when the options are first read, so a typo in configuration fails instead of being
+/// ignored. <c>Optimizer:Limits</c> is refused too: <c>Limits</c> at the top level sets them.
 /// </remarks>
 internal static class PdfNetStackConfiguration
 {
@@ -101,8 +102,14 @@ internal static class PdfNetStackConfiguration
         foreach (IConfigurationSection child in section.GetChildren())
         {
             if (child.Key.Equals("Preset", StringComparison.OrdinalIgnoreCase)) continue;
-            if (child.Key.Equals("Limits", StringComparison.OrdinalIgnoreCase)) options = options with { Limits = Apply(child, options.Limits, LimitKeys) };
-            else options = Set(child, options, OptimizerKeys);
+            // PdfNetStackOptions.Limits replaces the optimizer's limits on every run, so a value here
+            // would be dropped without a word. Refuse it as a typo is refused.
+            if (child.Key.Equals("Limits", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"Configuration key {child.Path} is not read: the optimizer uses the limits under {PdfNetStackOptions.SectionName}:Limits.");
+            }
+
+            options = Set(child, options, OptimizerKeys);
         }
 
         return options;
