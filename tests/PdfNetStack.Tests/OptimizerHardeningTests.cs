@@ -619,11 +619,18 @@ public sealed class OptimizerHardeningTests
         // A lossy pass ends at the pixel limit, and the timer fires before the run is looked at:
         // the lossless rewrite must not stand in for it, as it would after a timeout.
         var limits = new PdfLimits { Timeout = TimeSpan.FromMilliseconds(50) };
-        using var pixels = new PdfOptimizer.RunGuard(limits, 0, Deadline.Start(limits), CancellationToken.None);
-        using var time = new PdfOptimizer.RunGuard(limits, 0, Deadline.Start(limits), CancellationToken.None);
+        Deadline deadline = Deadline.Start(limits);
+        using var pixels = new PdfOptimizer.RunGuard(limits, 0, deadline, CancellationToken.None);
+        using var time = new PdfOptimizer.RunGuard(limits, 0, deadline, CancellationToken.None);
 
         (OptimizationDisposition endedAtPixels, _) = pixels.Failure(new PdfLimitExceededException(PdfLimitKind.TotalImagePixels, "Too many pixels."))!.Value;
-        Assert.IsTrue(SpinWait.SpinUntil(() => pixels.Token.IsCancellationRequested && time.Token.IsCancellationRequested, TimeSpan.FromSeconds(10)));
+
+        // The deadline passes after the pixel limit ended that run. ThrowIfStopped cancels by the
+        // clock, as the timer does: waiting for the timer itself depends on the thread pool, which
+        // a busy test host can hold up for seconds.
+        Assert.IsTrue(SpinWait.SpinUntil(() => deadline.Passed, TimeSpan.FromSeconds(10)));
+        Assert.ThrowsExactly<OperationCanceledException>(pixels.ThrowIfStopped);
+        Assert.ThrowsExactly<OperationCanceledException>(time.ThrowIfStopped);
         (OptimizationDisposition endedAtTime, _) = time.Failure(new OperationCanceledException(time.Token))!.Value;
 
         Assert.AreEqual(OptimizationDisposition.LimitExceeded, endedAtPixels);
