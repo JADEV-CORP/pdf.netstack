@@ -133,8 +133,12 @@ internal sealed partial class Painter
         }
 
         if (f.Marker is LineFragment marker && visible) PaintLine(marker, opacity, f.Box.Element);
-        foreach (Fragment child in f.Children)
+
+        // A paragraph has a child per line: a page looks at the ones near it, not all of them.
+        (int first, int end) = _index?.Children(f, _top - 1, _bottom + 1) ?? (0, f.Children.Count);
+        for (int i = first; i < end; i++)
         {
+            Fragment child = f.Children[i];
             if (child is BoxFragment b && !(_index?.Layered(b) ?? Layered(b))) Paint(b, opacity, Phase.All, context: false);
             else if (child is LineFragment line && Visible(line)) PaintLine(line, opacity);
         }
