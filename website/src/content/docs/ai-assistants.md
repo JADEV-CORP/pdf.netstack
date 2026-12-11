@@ -54,7 +54,8 @@ assistant copies from here works with the version it documents.
   add-on runs its models on ONNX Runtime.
 - Compression is lossless by default and every output is verified. Lossy image options are
   opt-in.
-- The optimizer returns signed and encrypted files unchanged.
+- The optimizer returns signed files unchanged. Up to 1.3 it returned encrypted files unchanged
+  too; from 1.4 it rewrites those it can open and encrypts them again exactly as they were.
 - PdfNetStack does not render pages to images.
 - PdfNetStack is not related to the PDFNet SDK of Apryse.
 

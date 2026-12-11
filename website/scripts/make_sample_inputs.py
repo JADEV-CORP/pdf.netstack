@@ -1,5 +1,6 @@
 """Writes the synthetic images the code samples read: photo.jpg, photo.webp, photo-large.png,
-logo.png, logo.bmp and scan.tif (two pages of bilevel fax data).
+logo.png, logo.bmp, scan.tif (two pages of bilevel fax data) and scan.png (its first page as a
+1 bit PNG).
 
 Development tool only. Requires Pillow (see scripts/requirements.txt).
 Usage: python scripts/make_sample_inputs.py <output-dir>
@@ -71,3 +72,4 @@ if __name__ == "__main__":
     Image.open(out / "logo.png").save(out / "logo.bmp", "BMP")
     large_photo(out / "photo.jpg", out / "photo-large.png")
     scan(out / "scan.tif")
+    Image.open(out / "scan.tif").save(out / "scan.png", "PNG")
