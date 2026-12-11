@@ -15,7 +15,8 @@
   `--check-linearization` passes.
 - Bilevel images are written as lossless JBIG2 when that is smaller than Group 4 (`UseJbig2`, on by
   default, `--no-jbig2`), generic region coding only, decoded again before it is kept and checked
-  pixel by pixel by the proof. `PdfOptimizationResult.ImagesRecodedAsJbig2` counts them.
+  pixel by pixel by the proof. `OptimizationStatistics.ImagesRecodedAsJbig2` (`result.Statistics`)
+  counts them.
 - The optimizer allocates 70% less and its proof runs 35% faster on a text document, with the
   same output bytes. The proof's decoding shares the rewrite's memory budget.
 - `PdfDocument.ReadText`, `ReadTextAsync` and `PdfPage.ReadText` return text for retrieval: reading
