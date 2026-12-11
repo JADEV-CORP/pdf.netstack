@@ -752,7 +752,10 @@ internal sealed partial class Shaper
         {
             int lig = set + U16(d, set + 2 + 2 * l);
             int components = U16(d, lig + 2);
-            if (components == 0 || !Budget()) continue;
+
+            // Each component takes its own glyph from the buffer, so a count past the glyphs left
+            // cannot match; the count comes from the font and must not size an array before that.
+            if (components == 0 || components > _buffer.Count - i || !Budget()) continue;
             var positions = new int[components];
             positions[0] = i;
             bool match = true;
@@ -994,6 +997,8 @@ internal sealed partial class Shaper
 
     private int[]? MatchForward(int i, int count, Func<int, Func<int, bool>> test, Lookup lookup, bool first)
     {
+        // The count comes from the font: past the glyphs left, no match exists and no array is needed.
+        if (count > _buffer.Count - i) return null;
         var positions = new int[count];
         positions[0] = i;
         if (first && !test(0)(_buffer[i].Glyph)) return null;
