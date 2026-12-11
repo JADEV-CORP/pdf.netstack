@@ -229,6 +229,7 @@ internal sealed partial class Shaper
         _rtl = rightToLeft;
         _buffer = new List<GlyphInfo>(end - start);
         _nextLigatureId = 1;
+        _damaged.Clear();
         for (int i = start; i < end; i += char.IsSurrogatePair(text, i) ? 2 : 1)
         {
             int cp = char.IsSurrogate(text[i]) && !char.IsSurrogatePair(text, i) ? 0xFFFD : char.ConvertToUtf32(text, i);
@@ -573,6 +574,8 @@ internal sealed partial class Shaper
     /// <summary>A lookup starts at a glyph that carries its feature's mask and that its flags do not skip.</summary>
     private bool Applies(GlyphInfo g, Lookup lookup) => (g.Mask & _lookupMask) != 0 && !Skip(g, lookup);
 
+    private readonly HashSet<(LayoutTable Table, int Subtable)> _damaged = [];
+
     private bool Budget() => --_operations > 0;
 
     // One string per character below U+0800 for the whole process, made on first use: a run
@@ -590,6 +593,7 @@ internal sealed partial class Shaper
         {
             foreach (int subtable in lookup.Subtables)
             {
+                if (_damaged.Contains((table, subtable))) continue;
                 int next;
                 try
                 {
@@ -597,7 +601,11 @@ internal sealed partial class Shaper
                 }
                 catch (FontFormatException)
                 {
-                    next = -1; // a damaged subtable does not apply
+                    // A damaged subtable does not apply, and is not tried again in this run: a throw
+                    // costs far more than a read, and a font whose subtables all fail would otherwise
+                    // throw at every glyph of every lookup.
+                    _damaged.Add((table, subtable));
+                    next = -1;
                 }
 
                 if (next >= 0) return next;
