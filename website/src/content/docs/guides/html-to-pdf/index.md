@@ -74,7 +74,7 @@ a `CancellationToken`.
 | `Bookmarks` | true | Headings become bookmarks, following the `bookmark-level` property |
 | `Tagged` | true | Writes a tagged PDF with a structure tree in reading order |
 | `ResourceLoaderAsync` | null | 1.3. Like `ResourceLoader`, asynchronous and given the conversion's token; used in its place when set |
-| `MaxPages` | 10000 | A document that needs more pages ends with `HtmlConversionException` |
+| `MaxPages` | scaled | A document that needs more pages ends with `HtmlConversionException`. Unset, it scales with the input: 500 pages plus one per 1024 characters of the HTML, at most 10000 |
 | `MaxStyleWork` | null | 1.3. The most style work a conversion may do. Null scales with the input: 50 million units plus 250 per character of the HTML and of `StyleSheet` |
 | `MaxLayoutWork` | null | 1.3. The most layout work a conversion may do. Null scales with the input: 1 million units plus 20 per character of the HTML |
 
@@ -166,7 +166,8 @@ From 1.3 a whole conversion is bounded too:
   input. Style sheets built to be slow to match, or markup built to be laid out again and again,
   end with `HtmlConversionException` naming the option. Ordinary documents use about a hundredth
   of the style budget and a fiftieth of the layout budget.
-- `MaxPages` (10000) caps the output.
+- `MaxPages` caps the output: unset, 500 pages plus one per 1024 characters of the HTML, at most
+  10000, since each page costs tens of kilobytes whatever made it.
 - `HtmlConverter.MaxConcurrentConversions` (default: the processor count) caps the conversions
   running at once in the process. More wait their turn; async callers wait without holding a
   thread and can cancel while they wait. Raise it when `ResourceLoaderAsync` spends much of a

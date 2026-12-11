@@ -243,7 +243,7 @@ internal static class Paginator
         {
             // Every page takes another slice, so the limit also ends a canvas whose positions are
             // too large for a page height to move them.
-            if (slices.Count >= maxPages) throw new HtmlConversionException($"The document needs more than {maxPages} pages (HtmlConverterOptions.MaxPages).");
+            if (slices.Count >= maxPages) throw new HtmlConversionException($"The document needs more than {maxPages} pages. Set HtmlConverterOptions.MaxPages to allow more; unset, it scales with the length of the HTML.");
             double height = pageHeight(slices.Count);
             List<RepeatedHeader> headers = repeats
                 .Where(r => top > r.Start + Epsilon && top < r.End - Epsilon)

@@ -218,6 +218,11 @@ public sealed class HtmlReuseTests
             File.WriteAllText(file, "<p>one</p><p style=\"break-before: page\">two</p>");
             Assert.HasCount(2, HtmlConverter.ConvertFileToDocument(file, new HtmlConverterOptions { UseSystemFonts = false }).Pages);
             Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertFileToDocument(file, new HtmlConverterOptions { UseSystemFonts = false, MaxPages = 1 }));
+
+            // Unset, the limit still scales with the file: a box a million px tall is refused.
+            string tall = Path.Combine(dir, "tall.html");
+            File.WriteAllText(tall, "<div style=\"height: 1000000px\"></div>");
+            Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertFileToDocument(tall, new HtmlConverterOptions { UseSystemFonts = false }));
         }
         finally
         {
