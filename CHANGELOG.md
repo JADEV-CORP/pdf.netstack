@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 (unreleased)
+## 1.3.0 (2026-12-11)
 
 - `PdfLimits` bounds the work a whole document may cause; until now every limit applied to one
   object at a time. It covers the input size, decoded bytes and image pixels in total, content
@@ -36,9 +36,22 @@
   layout tables threw on text it draws only after normalization, such as a Hangul syllable from
   its jamo, although it reported covering it; an encryption dictionary with a revision below 2 or
   an unknown crypt filter method raised `NotSupportedException`, and one pairing `/V 5` with a
-  revision below 5 threw `ArgumentOutOfRangeException`: both now raise `PdfFormatException`; an empty font collection raised `ArgumentOutOfRangeException` and now
-  raises `FontFormatException`; a 576 byte JPEG 2000 image whose palette maps one component to
-  several channels allocated those channels outside the decode limit.
+  revision below 5 threw `ArgumentOutOfRangeException`: both now raise `PdfFormatException`; an
+  empty font collection raised `ArgumentOutOfRangeException` and now raises `FontFormatException`;
+  a 576 byte JPEG 2000 image whose palette maps one component to several channels allocated those
+  channels outside the decode limit.
+- Fixed, found by fuzzing: an image whose sides multiply past the largest 64 bit integer wrapped to
+  a small area and threw `OverflowException`; TIFF tiles were decoded whole, padding past the page
+  included, and JPEG strips or tiles at their own frame size, both outside the pixel limit (a 16 KB
+  TIFF ran past the time limit).
+- Fixed: `PdfLimits.Timeout` and the token of text extraction now also cover laying out the lines,
+  so a page at the letter limit stops in time; `PdfAcroForm.Flatten` observes its token while it
+  finds each widget's page; clearing a single choice field under a parent with a value wrote an
+  empty array, which only a multiple selection list takes, and now writes an empty text; after an
+  incremental save, later saves compared with the file as it was before it. The next save now
+  reads the updated stream back first and writes nothing when that fails. `Merge`, `ExtractPages`,
+  `Split` and `Pages.Import` document the `InvalidOperationException` for a source that does not
+  permit copying.
 - Fixed: on .NET Framework, a `PdfLimits.Timeout` with under a millisecond left started a timer
   that fired after short work had finished, so the call returned instead of stopping.
 - Fixed: an input over `PdfLimits.MaxInputBytes` or `PdfOptimizerOptions.MaxInputBytes` reached
@@ -52,12 +65,26 @@
   as they can no longer write it unchanged.
 - Fixed, budgets that could be bypassed: decoded images handed back were refunded to
   `MaxTotalDecodedBytes`; JPEG, JPEG 2000 and CCITT images were charged at their dictionary size
-  rather than their own; the optimizer's lossy decodes, JPEG requantization checks and undone predictors were not
-  charged; the lossless and lossy passes of one optimization each had a whole budget, and now share
-  one; up to
-  1023 content operators ran per page once `MaxOperationsPerDocument` was spent; one operand, such
-  as a long array, was not bounded by the token budget; and the time limit was read every 1024
-  operators, so one long text string ran far past it.
+  rather than their own; the optimizer's lossy decodes, JPEG requantization checks and undone
+  predictors were not charged; the lossless and lossy passes of one optimization each had a whole
+  budget, and now share one; up to 1023 content operators ran per page once
+  `MaxOperationsPerDocument` was spent; one operand, such as a long array, was not bounded by the
+  token budget; and the time limit was read every 1024 operators, so one long text string ran far
+  past it.
+- Fixed in the optimizer: an input over the size limit, passed through to an output that stalls,
+  held the call past its time limit; an in-place stream was scanned before the async input cap
+  applied; a run stopped by its time limit was reported by whether the timer had fired since, and
+  a streaming rewrite finished after the deadline could still come back `Optimized`; counting pages
+  walked a `/Kids` array shared by many branches once per branch, uncharged; a `Timeout` above
+  about 24.8 days set no limit at all; `PdfInspector` counted pages without its time limit. The
+  process memory gate is charged what each stream asks for, not its share of the run's budget; an
+  unfiltered stream is reserved for before it is read; a JPEG frame larger than its dictionary says
+  is admitted at its real size; image codecs are bounded by the area charged to the document; the
+  proof's image decodes are charged. `OptimizeFileAsync` with `Streaming` reads a named pipe, which
+  threw `NotSupportedException`, by copying it to a temporary file within the limits. PDF/A-1
+  metadata is recognized by its namespace whatever prefix the packet binds to it, so it stays
+  unfiltered. A `/Name` may only disappear from an XObject whose copies named differently were
+  merged. The optimizer documents its exceptions, caller cancellation apart from the time limit.
 - Fixed in page import: a structure tree whose `/K` arrays contain themselves made import walk
   without end, and elements sharing one `/K` array cost their product (gigabytes from a 1.6 MB
   file); both are read once and bounded. A page listed twice in one import gets its own tags and
@@ -67,11 +94,22 @@
   listed twice keeps its links to the pages copied with it, a cancelled import also removes the
   copies of the pages listed twice, a page imported into its own document sees the tags earlier
   imports added, header IDs named in class attributes are renamed with the headers, and `/Ref`,
-  `/Headers` and class arrays are charged to the budget.
+  `/Headers` and class arrays are charged to the budget. A cancel that came while the last pages
+  were copied was missed; a cancelled import kept pages registered under object numbers it gave
+  back; a page listed twice pointed its link destinations and other objects bound to it at its
+  first copy; a tagged form drawn on two pages found its structure through the first one only;
+  roles mapped to the same standard role were compared by name; elements sharing a class array
+  scanned it each time, uncharged, parent tree keys sharing an array mapped it once per key, and the
+  structure root's kids were gathered before the work limit applied. `Pages.Import` observes its
+  token while it reads the page sequence and lists its argument exceptions.
 - Fixed in the HTML converter, work that grew with the square of the input and was not counted
   against `MaxStyleWork` or `MaxLayoutWork`: pseudo-element and compound selectors, attribute
-  selectors on long values, `:nth-child(An+B of S)` in nested documents, long class lists, line building in long paragraphs, and fixed boxes and running headers repeated on every
-  page. Parsing text observes cancellation.
+  selectors on long values, `:nth-child(An+B of S)` in nested documents, long class lists, line
+  building in long paragraphs, and fixed boxes and running headers repeated on every page. Parsing
+  text observes cancellation. Choosing page breaks searched the content again for each page, and
+  painting each page looked at every line of a paragraph that runs over many pages: both are now
+  linear. An absolutely positioned box inside an item of a positioned flex, grid or table
+  container threw.
 - Fixed: `ToArray` without optimization and the optimizer's writer ignored cancellation; a cancelled
   `MergeAsync` left an opened input stream undisposed; `Merge` read the whole sequence before its
   first check; `PdfAcroForm.Flatten` did not check while gathering fields and looked up each
@@ -115,8 +153,8 @@
 - `PdfAcroForm.Fill(values, flatten)` sets fields by name in one call and checks everything first:
   unknown names, read only fields and values a field does not take throw one `ArgumentException`
   listing every problem, and nothing changes. A null value clears a field whose parent holds a
-  value too: the field gets an empty value of its own, and its siblings keep the parent's. `TryGetField<T>` finds a field of a given kind
-  without a cast.
+  value too: the field gets an empty value of its own, and its siblings keep the parent's.
+  `TryGetField<T>` finds a field of a given kind without a cast.
 - `PdfOptimizerOptions.RemoveUsageRights` and `--remove-usage-rights` rewrite a form whose only
   signature is Adobe Reader usage rights, and remove them. Off by default.
 - Fixed: a file whose cross-reference stream lists itself at a wrong offset was reported as
@@ -177,6 +215,9 @@
   and checks PDF/A conformance and usage rights.
 - The repository moved to github.com/JADEV-CORP/pdf.netstack, and the package metadata points
   there. Maintainers are listed in GOVERNANCE.md.
+- CVE-2026-128145 (System.Text.Json and Microsoft.Bcl.Cryptography, denial of service on crafted
+  JSON or CBOR) reached only the test project, which now uses the fixed 10.0.16 packages. No
+  PdfNetStack package depends on either.
 
 ## 1.2.0 (2026-11-12)
 
