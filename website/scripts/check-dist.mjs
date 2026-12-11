@@ -34,9 +34,12 @@ const attr = (html, re) => re.exec(html)?.[1];
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
 const decode = (s) => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ENTITIES[name]);
 
-/** The HTML without the given elements, removed until none is left, whatever the case or spacing of their tags. */
+/**
+ * The HTML without the given elements, removed until none is left, whatever the case of their tags.
+ * An end tag may hold spaces or attributes (</script >, </script foo="bar">), which HTML accepts.
+ */
 function without(html, tag) {
-  const element = new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}\\s*>`, 'gi');
+  const element = new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}\\b[^>]*>`, 'gi');
   for (let previous = ''; previous !== html; ) {
     previous = html;
     html = html.replace(element, '');
@@ -102,7 +105,7 @@ for (const id of BUDGET_PAGES) {
   const html = readFileSync(file, 'utf8');
   const gz = (buffer) => gzipSync(buffer, { level: 9 }).length;
   let total = gz(Buffer.from(html));
-  let script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)]
+  let script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)]
     .filter((m) => !/application\/ld\+json/.test(m[0]))
     .reduce((sum, m) => sum + gz(Buffer.from(m[1])), 0);
   const assets = new Set([
