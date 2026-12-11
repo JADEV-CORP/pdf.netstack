@@ -64,9 +64,7 @@ on CCITT pages. With palettes (`QuantizeImages`) the lossy profile saves 32.1%, 
 preset, which keeps every image's resolution, 23.4%. The two Internet Archive books, a JPEG 2000 picture over a JBIG2 soft mask on
 every page, still gain about 2%, and their JPEG 2000 decoding takes 2 to 4 minutes per book.
 
-## Next
-
-**1.3** (in progress, not yet on NuGet): a hardening release.
+**1.3** (on NuGet): a hardening release.
 
 | Area | Scope |
 |---|---|
@@ -75,6 +73,8 @@ every page, still gain about 2%, and their JPEG 2000 decoding takes 2 to 4 minut
 | HTML | Style and layout work budgets, a cap on concurrent conversions, `ResourceLoaderAsync`, and fixes found on 20 public templates |
 | Optimizer | `RemoveUsageRights`; progressive JPEG on by default |
 | Evidence and supply chain | The comparison with qpdf, MuPDF and Ghostscript on library defaults, published in the docs; fuzzing of 13 entry points on pull requests and nightly; build provenance attestations, SBOMs, CodeQL and OpenSSF Scorecard |
+
+## Next
 
 **Compression**
 - Better JPEG coding. A rounding deadzone gave 0.4% to 3% at equal rendered quality in a test, not

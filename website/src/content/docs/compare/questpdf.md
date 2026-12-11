@@ -26,7 +26,8 @@ output equivalent to its source before returning it ([compression](/guides/compr
 [fidelity](/concepts/fidelity/)). Version 1.0 edits, merges, splits and encrypts documents.
 Version 1.1 adds a drawing canvas, embedded OpenType fonts, paragraph layout, forms, PAdES
 signatures, PDF/A output, Factur-X and ZUGFeRD invoices, text and image extraction, and HTML and
-CSS to PDF. Version 1.2 adds hyphenation. All three versions are on NuGet.
+CSS to PDF. Version 1.2 adds hyphenation. Version 1.3 adds resource limits for a whole document,
+for files from untrusted sources. All four versions are on NuGet.
 
 ## Licensing in plain words
 
