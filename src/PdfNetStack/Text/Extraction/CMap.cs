@@ -310,9 +310,17 @@ internal sealed class CMap
             {
                 value = parser.ParseObject();
             }
+            catch (PdfFormatException) when (parser.NestingExceeded)
+            {
+                // One pass over the run: retrying each bracket of it would read it again every time.
+                operands.Clear();
+                if (!parser.SkipNestedRun()) return;
+                continue;
+            }
             catch (PdfFormatException)
             {
-                parser.Position = Math.Max(t.End, start + 1);
+                // Past the brackets around the damage as well, which would fail on it again.
+                parser.Position = parser.ResumeAfterFailure(Math.Max(t.End, start + 1));
                 operands.Clear();
                 continue;
             }

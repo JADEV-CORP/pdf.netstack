@@ -141,8 +141,8 @@ internal sealed class ContentReader
             catch (PdfFormatException) when (_parser.NestingExceeded)
             {
                 // Retrying one bracket further in would parse the same deep run again for every
-                // bracket in it, quadratic in its length: step over the whole run at once.
-                if (!SkipNested(start))
+                // bracket in it, quadratic in its length: step over the rest of the run at once.
+                if (!_parser.SkipNestedRun())
                 {
                     Charge();
                     return false;
@@ -150,8 +150,9 @@ internal sealed class ContentReader
             }
             catch (PdfFormatException)
             {
-                // A damaged operand: skip past the token that started it.
-                _parser.Position = Math.Max(t.End, start + 1);
+                // A damaged operand: skip past the token that started it, and past the brackets
+                // around the damage, which would fail on it again.
+                _parser.Position = _parser.ResumeAfterFailure(Math.Max(t.End, start + 1));
             }
         }
     }
@@ -167,46 +168,6 @@ internal sealed class ContentReader
         _parser.TokenLimit = _budget.Exhausted ? _charged : _charged + _budget.TokensLeft + 1;
         return !_budget.Exhausted;
     }
-
-    /// <summary>
-    /// Steps over an array or dictionary nested too deep to read, in one pass: to the bracket
-    /// that closes it, or to the next operator, since an operand cannot hold one. False when the
-    /// data ends inside a string, after which nothing can be read.
-    /// </summary>
-    private bool SkipNested(int start)
-    {
-        _parser.Position = start;
-        int depth = 0;
-        try
-        {
-            while (true)
-            {
-                int at = _parser.Position;
-                Token t = _parser.NextToken();
-                switch (t.Kind)
-                {
-                    case TokenKind.EndOfInput:
-                        return true;
-                    case TokenKind.ArrayStart or TokenKind.DictStart:
-                        depth++;
-                        break;
-                    case TokenKind.ArrayEnd or TokenKind.DictEnd:
-                        if (--depth <= 0) return true;
-                        break;
-                    case TokenKind.Keyword when !IsValueKeyword(_parser.Span[t.Start..t.End]):
-                        _parser.Position = at;
-                        return true;
-                }
-            }
-        }
-        catch (PdfFormatException)
-        {
-            return false;
-        }
-    }
-
-    private static bool IsValueKeyword(ReadOnlySpan<byte> k) =>
-        k.SequenceEqual("true"u8) || k.SequenceEqual("false"u8) || k.SequenceEqual("null"u8) || (k.Length == 1 && k[0] is (byte)')' or (byte)'{' or (byte)'}');
 
     private static string OperatorName(ReadOnlySpan<byte> keyword) =>
         OperatorKey(keyword) is int key && Operators.TryGetValue(key, out string? name) ? name : Compat.Latin1.GetString(keyword);
