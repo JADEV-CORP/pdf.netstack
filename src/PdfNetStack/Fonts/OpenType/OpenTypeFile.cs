@@ -552,30 +552,43 @@ internal sealed class OpenTypeFile
             {
                 // zlib: a two byte header, then raw deflate.
                 if (compressed < 2) throw new FontFormatException("WOFF table is truncated.");
-                table = new byte[original];
-                try
-                {
-                    using var inflate = new DeflateStream(new MemoryStream(data, offset + 2, compressed - 2), CompressionMode.Decompress);
-                    int read = 0;
-                    while (read < original)
-                    {
-                        int n = inflate.Read(table, read, original - read);
-                        if (n == 0) throw new FontFormatException("WOFF table is truncated.");
-                        read += n;
-                    }
-
-                    if (inflate.ReadByte() >= 0) throw new FontFormatException("WOFF table is longer than declared.");
-                }
-                catch (InvalidDataException e)
-                {
-                    throw new FontFormatException("WOFF table data is damaged.", e);
-                }
+                table = Inflate(data, offset + 2, compressed - 2, original);
             }
 
             tables.Add((tag, checksum, table));
         }
 
         return SfntBuilder.Build(flavor, tables);
+    }
+
+    /// <summary>
+    /// Inflates a WOFF table that must come to exactly <paramref name="length"/> bytes. The declared
+    /// length is only a claim: the buffer starts the way WOFF2's Brotli buffers do and grows with
+    /// the data, so a few damaged bytes declaring a large table cost little before they fail.
+    /// </summary>
+    private static byte[] Inflate(byte[] data, int offset, int count, int length)
+    {
+        var table = new byte[Brotli.InitialCapacity(count, length)];
+        try
+        {
+            using var inflate = new DeflateStream(new MemoryStream(data, offset, count), CompressionMode.Decompress);
+            int read = 0;
+            while (read < length)
+            {
+                if (read == table.Length) Array.Resize(ref table, (int)Math.Min(length, 2L * table.Length));
+                int n = inflate.Read(table, read, table.Length - read);
+                if (n == 0) throw new FontFormatException("WOFF table is truncated.");
+                read += n;
+            }
+
+            if (inflate.ReadByte() >= 0) throw new FontFormatException("WOFF table is longer than declared.");
+        }
+        catch (InvalidDataException e)
+        {
+            throw new FontFormatException("WOFF table data is damaged.", e);
+        }
+
+        return table;
     }
 }
 
