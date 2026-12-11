@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using PdfNetStack.Drawing;
 using PdfNetStack.Fonts;
@@ -750,5 +751,32 @@ public sealed class TextExtractionTests
         content.Append('A', Text.Extraction.TextExtractor.MaxLetters + 1000);
         content.Append(") Tj ET");
         Assert.HasCount(Text.Extraction.TextExtractor.MaxLetters, Page(content.ToString(), Helvetica).GetLetters());
+    }
+
+    [TestMethod]
+    public void WideningGapsBetweenManyLinesAreCutInLinearWork()
+    {
+        // Each word sits on a line of its own and the gap before it is wider than the last, so
+        // every gap is a candidate column gutter. Weighing each candidate by reading the whole
+        // region again made this quadratic: 3000 words allocated over 100 MB.
+        const int words = 3000;
+        var content = new StringBuilder("BT /F1 10 Tf ");
+        double x = 20;
+        for (int i = 0; i < words; i++)
+        {
+            content.Append(CultureInfo.InvariantCulture, $"1 0 0 1 {x:F2} {20000 - (i * 9.5):F2} Tm (abcdefghijkl) Tj ");
+            x += 70 + (i * 0.01);
+        }
+
+        content.Append("ET");
+        PdfPage page = Page(content.ToString(), Helvetica);
+        _ = page.ExtractText();
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        string text = page.ExtractText();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.AreEqual(words, text.Split("abcdefghijkl").Length - 1);
+        Assert.IsLessThan(40L << 20, allocated, "extracting the text allocated " + allocated + " bytes");
     }
 }
