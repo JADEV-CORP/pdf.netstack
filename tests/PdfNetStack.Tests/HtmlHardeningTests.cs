@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using PdfNetStack.Drawing;
 using PdfNetStack.Html;
 using PdfNetStack.Html.Css;
 using PdfNetStack.Html.Dom;
@@ -206,6 +207,28 @@ public sealed class HtmlHardeningTests
 
         Assert.IsGreaterThan(300, pages.Count);
         Assert.IsLessThan(100_000, steps);
+    }
+
+    [TestMethod]
+    public void PaintingALongParagraphLooksAtTheLinesOfEachPage()
+    {
+        // 20,000 lines on hundreds of pages: each page looked at every line of the paragraph, 15 million visits.
+        BoxFragment canvas = Canvas("<p style=\"width:1px;overflow-wrap:anywhere\">" + new string('x', 20_000) + "</p>");
+        List<Paginator.Slice> pages = Paginator.Paginate(canvas, _ => 500, 100_000);
+        var index = new PaintIndex(canvas);
+        using PdfDocument pdf = PdfDocument.Create();
+
+        foreach (Paginator.Slice slice in pages)
+        {
+            using PdfGraphics graphics = pdf.Pages.Add(new PdfRectangle(0, 0, 600, 500)).CreateGraphics();
+            new Painter(graphics, slice.Top, slice.Bottom, _ => null, null, index: index).Paint(canvas, Painter.Phase.All);
+        }
+
+        Assert.IsGreaterThan(500, pages.Count);
+
+        // Each of the 20,000 lines is looked at by the page it is on, and a few by the next one.
+        Assert.IsGreaterThanOrEqualTo(20_000, index.Visits);
+        Assert.IsLessThan(100_000, index.Visits);
     }
 
     [TestMethod]
