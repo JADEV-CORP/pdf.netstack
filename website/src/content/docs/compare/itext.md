@@ -20,9 +20,12 @@ extend it: pdfHTML converts HTML and CSS to PDF, pdfOCR performs OCR, pdfSweep r
 pdfCalligraph adds scripts such as Arabic, Hebrew and Thai, pdfOptimizer reduces file size and
 pdfXFA flattens XFA forms ([repository](https://github.com/itext/itext-dotnet)). pdfOptimizer has
 preset profiles, one of them lossless, and can revert a file or image that grew
-([pdfOptimizer](https://itextpdf.com/products/compress-pdf-pdfoptimizer)). Text extraction is part
-of the kernel API
-([PdfTextExtractor](https://api.itextpdf.com/iText/dotnet/9.8.0/classi_text_1_1_kernel_1_1_pdf_1_1_canvas_1_1_parser_1_1_pdf_text_extractor.html)).
+([pdfOptimizer](https://itextpdf.com/products/compress-pdf-pdfoptimizer)). pdfOCR runs Tesseract 4
+or ONNX models: docTR, plus PaddleOCR and EasyOCR since pdfOCR 5.0.0
+([pdfOCR](https://itextpdf.com/products/pdf-ocr-text-recognition)). iText Core lists PDF/UA-1 and
+PDF/UA-2 among its accessibility standards ([iText Core](https://itextpdf.com/products/itext-core)).
+Text extraction is part of the kernel API
+([PdfTextExtractor](https://api.itextpdf.com/iText/dotnet/9.8.1/classi_text_1_1_kernel_1_1_pdf_1_1_canvas_1_1_parser_1_1_pdf_text_extractor.html)).
 
 **PdfNetStack.** By default it makes existing PDFs smaller without changing a rendered pixel, and
 proves every output equivalent to its source before returning it
@@ -43,6 +46,10 @@ hyphenation and a Tesseract OCR engine. All three versions are on NuGet.
   commercial licensing options" ([iText AGPL page](https://itextpdf.com/how-buy/AGPLv3-license)).
   The pdfHTML package on NuGet also gives the AGPL as its license
   ([NuGet](https://www.nuget.org/packages/itext.pdfhtml/6.3.4)).
+- **iText add-ons.** pdfHTML, pdfSweep and pdfOCR are open source add-ons that "can be used for
+  free under the AGPL conditions". pdfCalligraph, pdfOptimizer and pdfXFA are closed source and
+  need a commercial license: "The closed-source iText Core add-ons are commercially licensed"
+  ([iText Suite](https://itextpdf.com/products/itext-suite)).
 - **PdfNetStack.** MIT for its code, in every package. The packages that bundle the OCR models
   (`PdfNetStack.Ocr.Models`, `PdfNetStack.Ocr.Tool`) add Apache-2.0 for the models, and
   `PdfNetStack.Hyphenation` keeps the permissive terms of each pattern set, listed in its license
@@ -52,40 +59,45 @@ Read each license yourself, or ask your counsel, before you decide. This page is
 
 ## Features
 
-| | PdfNetStack | iText Core 9.8.0 and add-ons |
+| | PdfNetStack | iText Core 9.8.1.1 and add-ons |
 |---|---|---|
-| License | MIT | AGPL-3.0 or commercial |
+| License | MIT | AGPL-3.0 or commercial; some add-ons commercial only |
 | Targets | .NET 8 and 10, .NET Standard 2.0 | .NET Framework 4.6.1, .NET Standard 2.0 |
 | Create documents | 1.1: canvas, fonts, paragraphs | Yes, with a layout engine |
 | Edit and merge | 1.0 | Yes |
-| Compress existing PDFs | 1.0, lossless by default; 1.1 adds opt-in lossy image options | pdfOptimizer add-on, with a lossless profile |
+| Compress existing PDFs | 1.0, lossless by default; 1.1 adds opt-in lossy image options | pdfOptimizer add-on, commercial license only, with a lossless profile |
 | Equivalence check of the output | Yes, on by default | Not listed |
 | Forms | 1.1: create, fill, flatten | Yes |
-| XFA forms | No | pdfXFA add-on flattens them |
+| XFA forms | No | pdfXFA add-on, commercial license only, flattens them |
 | Digital signatures | 1.1: PAdES B-B to B-LTA, sign and validate | Yes |
 | PDF/A | 1.1: PDF/A-1b, 2b, 2u, 3b, 3u, 4, 4e, 4f | Yes |
-| PDF/UA | Not claimed; tagged PDF from HTML (1.1) | Yes |
+| PDF/UA | Not claimed; tagged PDF from HTML (1.1) | PDF/UA-1 and PDF/UA-2 |
 | Text extraction | 1.1 | Yes |
 | HTML to PDF | 1.1, `PdfNetStack.Html` | pdfHTML add-on |
-| OCR | 1.1: `PdfNetStack.Ocr` package; 1.2: Tesseract engine | pdfOCR add-on |
+| OCR | 1.1: `PdfNetStack.Ocr` package; 1.2: Tesseract engine | pdfOCR add-on: Tesseract 4 or ONNX models |
 | Redaction | No | pdfSweep add-on |
-| Arabic and right to left text | 1.1, built in | pdfCalligraph add-on |
+| Arabic and right to left text | 1.1, built in | pdfCalligraph add-on, commercial license only |
 | Barcodes | No | Yes |
 
 Sources for the iText column: [repository](https://github.com/itext/itext-dotnet),
-[NuGet](https://www.nuget.org/packages/itext/9.8.0) (target frameworks of the package),
+[NuGet](https://www.nuget.org/packages/itext/9.8.1.1) (target frameworks of the package),
 add-ons on NuGet ([pdfHTML](https://www.nuget.org/packages/itext.pdfhtml),
 [pdfOCR](https://www.nuget.org/packages/itext.pdfocr.tesseract4),
+[pdfOCR ONNX](https://www.nuget.org/packages/itext.pdfocr.onnx.cpu),
 [pdfSweep](https://www.nuget.org/packages/itext.pdfsweep),
 [pdfCalligraph](https://www.nuget.org/packages/itext.pdfcalligraph)),
 [pdfOptimizer](https://itextpdf.com/products/compress-pdf-pdfoptimizer),
 [pdfXFA](https://itextpdf.com/products/flatten-pdf-pdfxfa),
-[PdfTextExtractor](https://api.itextpdf.com/iText/dotnet/9.8.0/classi_text_1_1_kernel_1_1_pdf_1_1_canvas_1_1_parser_1_1_pdf_text_extractor.html).
+[pdfOCR product page](https://itextpdf.com/products/pdf-ocr-text-recognition),
+[iText Core](https://itextpdf.com/products/itext-core) (PDF/UA),
+[iText Suite](https://itextpdf.com/products/itext-suite) (add-on licenses),
+[PdfTextExtractor](https://api.itextpdf.com/iText/dotnet/9.8.1/classi_text_1_1_kernel_1_1_pdf_1_1_canvas_1_1_parser_1_1_pdf_text_extractor.html).
 "Not listed" means the feature is not in the product's own documentation on the check date.
 
 ## When to pick iText
 
 - You need a feature PdfNetStack does not have: redaction, PDF/UA, XFA flattening or barcodes.
+  XFA flattening needs the commercial license.
 - The AGPL fits your project, or a commercial license suits you.
 - You share code or knowledge with a Java team, since iText Core also exists for Java
   ([iText for Java](https://github.com/itext/itext-java)).
@@ -106,4 +118,4 @@ add-ons on NuGet ([pdfHTML](https://www.nuget.org/packages/itext.pdfhtml),
 Product names are trademarks of their respective owners, mentioned for reference only, without
 affiliation or endorsement.
 
-Checked on 2026-11-12.
+Checked on 2026-12-11.

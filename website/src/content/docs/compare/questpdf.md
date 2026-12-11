@@ -52,7 +52,9 @@ Arm64) ([NuGet](https://www.nuget.org/packages/QuestPDF/2026.9.2), package conte
 notes). Version 2024.3.0 replaced SkiaSharp with "a custom native layer built on top of Skia"
 ([release notes](https://github.com/QuestPDF/QuestPDF/releases/tag/2024.3.0)), and the document
 operations "are created using the qpdf library"
-([document operations](https://www.questpdf.com/concepts/document-operations.html)).
+([document operations](https://www.questpdf.com/concepts/document-operations.html)). Version
+2026.7.0 "Added full support for .NET Native AOT and trimming"
+([release notes](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.7.0)).
 
 The PdfNetStack core, `PdfNetStack.Html` and `PdfNetStack.Hyphenation` are managed code only, and
 publish with Native AOT and trimming on .NET 8 and .NET 10. Native code comes only with the
@@ -72,7 +74,7 @@ those libraries out and runs a `tesseract` executable you install yourself.
 | Encryption | 1.0: AES-256 and AES-128 written | Yes: 40, 128 and 256 bit |
 | PDF/A | 1.1: PDF/A-1b, 2b, 2u, 3b, 3u, 4, 4e, 4f | PDF/A-2b, 2u, 2a, 3b, 3u, 3a |
 | PDF/UA | Not claimed; tagged PDF from HTML (1.1) | PDF/UA-1 |
-| E-invoice metadata (ZUGFeRD, Factur-X) | 1.1: invoice attachment and XMP metadata with PDF/A-3 | Yes, EN 16931 |
+| E-invoice metadata (ZUGFeRD, Factur-X) | 1.1: invoice attachment and XMP metadata with PDF/A-3 | Yes, EN 16931: attaches the invoice XML and XMP metadata you supply to a PDF/A-3b file |
 | Forms | 1.1: create, fill, flatten | Not listed |
 | Digital signatures | 1.1: PAdES B-B to B-LTA | Not listed |
 | Text extraction | 1.1 | Not listed |
@@ -80,6 +82,8 @@ those libraries out and runs a `tesseract` executable you install yourself.
 Sources for the QuestPDF column: [repository](https://github.com/QuestPDF/QuestPDF),
 [features overview](https://www.questpdf.com/features-overview.html),
 [document operations](https://www.questpdf.com/concepts/document-operations.html),
+[ZUGFeRD example](https://www.questpdf.com/examples/zugferd.html),
+[release notes for 2026.7.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.7.0),
 [NuGet](https://www.nuget.org/packages/QuestPDF/2026.9.2) and the files in that package,
 [license selection guide](https://www.questpdf.com/license/guide.html).
 "Not listed" means the feature is not in the product's own documentation on the check date.
@@ -94,7 +98,8 @@ Sources for the QuestPDF column: [repository](https://github.com/QuestPDF/QuestP
 ## When to pick PdfNetStack
 
 - You need to shrink or edit existing PDFs, with a proof that the output matches the input.
-- You want MIT licensing with no conditions, or managed code only, for example for Native AOT.
+- You want MIT licensing with no conditions, or managed code only, with no native libraries to
+  ship.
 - You prefer HTML and CSS templates, or need forms, signatures or text extraction (1.1).
 
 ## Related
@@ -106,4 +111,4 @@ Sources for the QuestPDF column: [repository](https://github.com/QuestPDF/QuestP
 Product names are trademarks of their respective owners, mentioned for reference only, without
 affiliation or endorsement.
 
-Checked on 2026-11-12.
+Checked on 2026-12-11.

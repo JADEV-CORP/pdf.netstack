@@ -23,6 +23,8 @@ on CMS arrived in PDFsharp 6.2.0
 documentation has articles on creating PDF/A documents
 ([PDF/A](https://docs.pdfsharp.net/PDFsharp/Topics/PDF-Features/Archiving.html)) and PDF/UA
 documents ([PDF/UA](https://docs.pdfsharp.net/PDFsharp/Topics/PDF-Features/Accessibility.html)).
+The PDF/A article says: "PDF/A support is under construction. The current implementation is in a
+very early state." It also says: "You cannot set a specific PDF/A level."
 The libraries target .NET 8, 9 and 10, .NET Framework 4.6.2 and .NET Standard 2.0
 ([documentation](https://docs.pdfsharp.net/)).
 
@@ -43,7 +45,13 @@ HTML to PDF. Version 1.2 adds hyphenation. All three versions are on NuGet.
   [PDFsharp-MigraDoc](https://www.nuget.org/packages/PDFsharp-MigraDoc/6.5.0)). Version 6.2.4,
   every 6.x version before it and the 7.0.0-preview-1 prerelease are listed on NuGet under MIT
   ([PDFsharp 6.2.4](https://www.nuget.org/packages/PDFsharp/6.2.4)). Check the version you depend
-  on.
+  on. From 6.5.0, the application loads a license in code: the free AGPL license with
+  `PdfSharpLicense.SetAgplLicense()`, or a commercial key with `PdfSharpLicense.LoadLicense`. The
+  documentation warns: "Without loading a license, you will get exceptions when using PDFsharp"
+  ([license loading](https://docs.pdfsharp.net/General/License/License-loading.html)). The
+  commercial license is listed at EUR 750 excluding VAT, perpetual, for unlimited developers,
+  projects, servers and deployments, and is offered to business customers only
+  ([pricing](https://pdfsharp.com/Pricing)).
 - **PdfNetStack.** MIT, for every package. On .NET 8 and later the core package has no
   dependencies.
 
@@ -63,7 +71,7 @@ Read each license yourself, or ask your counsel, before you decide. This page is
 | Lossless compression, every output verified | 1.0 | Not listed |
 | Encryption | 1.0: AES-256 and AES-128 written; RC4, AES-128 and AES-256 read | Yes: 40 and 128 bit, AES 256 bit |
 | Digital signatures | 1.1: PAdES B-B to B-LTA, sign and validate | Yes, CMS based, since 6.2.0 |
-| PDF/A | 1.1: PDF/A-1b, 2b, 2u, 3b, 3u, 4, 4e, 4f | Yes, for new documents |
+| PDF/A | 1.1: PDF/A-1b, 2b, 2u, 3b, 3u, 4, 4e, 4f | Early implementation, per its docs: new documents only, no choice of PDF/A level |
 | Forms | 1.1: create, fill, flatten | Limited AcroForm support, per its FAQ |
 | Text extraction | 1.1: text, words, letters | Low level only, per its FAQ |
 | HTML to PDF | 1.1, `PdfNetStack.Html` | Not out of the box, per its FAQ |
@@ -74,6 +82,8 @@ Sources for the PDFsharp column: [documentation](https://docs.pdfsharp.net/),
 [PDF/A](https://docs.pdfsharp.net/PDFsharp/Topics/PDF-Features/Archiving.html),
 [FAQ](https://docs.pdfsharp.net/PDFsharp/Overview/FAQ.html),
 [license](https://docs.pdfsharp.net/General/License/License.html),
+[license loading](https://docs.pdfsharp.net/General/License/License-loading.html),
+[pricing](https://pdfsharp.com/Pricing),
 [NuGet](https://www.nuget.org/packages/PDFsharp/6.5.0) and the files in that package.
 "Not listed" means the feature is not in the product's own documentation on the check date.
 
@@ -99,4 +109,4 @@ Sources for the PDFsharp column: [documentation](https://docs.pdfsharp.net/),
 Product names are trademarks of their respective owners, mentioned for reference only, without
 affiliation or endorsement.
 
-Checked on 2026-11-12.
+Checked on 2026-12-11.

@@ -36,6 +36,17 @@ extraction with decoding to pixels, OCR for scans, and the creation features: a 
 fonts, forms, signatures, PDF/A and HTML to PDF. Version 1.2 adds hyphenation and a Tesseract OCR
 engine. All three versions are on NuGet.
 
+## Security advisory
+
+GitHub advisory [GHSA-p7c2-wpq6-7vh2](https://github.com/advisories/GHSA-p7c2-wpq6-7vh2)
+(CVE-2026-135173, published 2026-11-23) describes uncontrolled recursion in PdfPig through 0.1.16.
+A crafted file with self-referencing AcroForm `/Kids` or deeply nested marked content causes an
+uncatchable `StackOverflowException`, which ends the process reading form fields or optional
+content. The fix ([pull request #1501](https://github.com/UglyToad/PdfPig/pull/1501), commit
+[d1d74b19](https://github.com/UglyToad/PdfPig/commit/d1d74b19f2b4714ead5eef364fea51ee51a21e0b))
+is in the 0.1.17 alpha prereleases published on NuGet since 2026-10-25. 0.1.16 is the latest stable
+release on the check date. GitHub lists the advisory as unreviewed, with no affected package named.
+
 ## Licensing in plain words
 
 - **PdfPig.** Apache-2.0 ([repository](https://github.com/UglyToad/PdfPig),
@@ -71,7 +82,8 @@ advice.
 Sources for the PdfPig column: [repository](https://github.com/UglyToad/PdfPig),
 [wiki](https://github.com/UglyToad/PdfPig/wiki),
 [release notes](https://github.com/UglyToad/PdfPig/releases),
-[NuGet](https://www.nuget.org/packages/PdfPig/0.1.16).
+[NuGet](https://www.nuget.org/packages/PdfPig/0.1.16),
+[GitHub advisory](https://github.com/advisories/GHSA-p7c2-wpq6-7vh2).
 "Not listed" means the feature is not in the product's own documentation on the check date.
 
 ## When to pick PdfPig
@@ -98,4 +110,4 @@ Sources for the PdfPig column: [repository](https://github.com/UglyToad/PdfPig),
 Product names are trademarks of their respective owners, mentioned for reference only, without
 affiliation or endorsement.
 
-Checked on 2026-11-12.
+Checked on 2026-12-11.
