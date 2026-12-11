@@ -129,7 +129,7 @@ public sealed class ShapingTests
             int length = (data[record + 12] << 24) | (data[record + 13] << 16) | (data[record + 14] << 8) | data[record + 15];
             // The fixture's GSUB keeps its subtables from byte 298 on, after the lists that name them.
             const int firstSubtable = 298;
-            Array.Fill(data, (byte)0xFF, offset + firstSubtable, length - firstSubtable);
+            data.AsSpan(offset + firstSubtable, length - firstSubtable).Fill(0xFF);
         }
 
         PdfOpenTypeFont font = PdfOpenTypeFont.Load(data);
