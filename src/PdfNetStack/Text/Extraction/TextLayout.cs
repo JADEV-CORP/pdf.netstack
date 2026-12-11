@@ -146,7 +146,7 @@ internal static class TextLayout
         // gutter, and the boxes count lines, characters and sizes as their letters would, so the
         // cut is the same as one over the letters, with far fewer boxes to sort.
         var n = new PdfPoint(-d.Y, d.X);
-        var boxes = new List<Box>();
+        var boxes = new List<Box>(members.Count);
         for (int k = 0; k < members.Count; k++)
         {
             pace.Step();
