@@ -51,6 +51,8 @@ The same managed code runs on Windows, Linux and macOS. CI runs the test suite o
 | `PdfNetStack.Ocr.Tesseract` | OCR through a `tesseract` you installed | 1.2.0 |
 | `PdfNetStack.Ocr.Models` | The OCR models, versioned on their own | 1.0.0 |
 | `PdfNetStack.Ocr.Tool` | The `pdfnetstack-ocr` command line tool, models included | 1.2.0 |
+| `PdfNetStack.Extensions.Hosting` | [Dependency injection, configuration and telemetry](/guides/dependency-injection/) for .NET 8 and later | Not yet, from 1.4 |
+| `PdfNetStack.DataIngestion` | A [reader for Microsoft.Extensions.DataIngestion](/guides/text-for-rag/), in preview | Not yet, from 1.4 |
 
 ```bash
 dotnet add package PdfNetStack            # library

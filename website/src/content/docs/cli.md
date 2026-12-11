@@ -61,7 +61,9 @@ pdfnetstack optimize in.pdf out.pdf --json              # the full result as JSO
 The lossy image options (`--max-dpi`, `--to-jpeg`, `--quantize`, `--min-ssim`), `--preset`, `--progressive`,
 `--exhaustive`, `--linearize`, `--streaming` and the structural passes with their `--no-prune`, `--no-compact`
 and `--no-font-merge` switches arrived in 1.1; the 1.0.0 tool does not have them. `--sequential` and
-`--remove-usage-rights` arrive in 1.3. The reason line names every lossy change.
+`--remove-usage-rights` arrive in 1.3. `--no-font-subset`, `--convert-type1`, `--no-jbig2` and
+`--no-encrypted` arrive in 1.4, and from 1.4 `--password` also opens encrypted inputs for
+`optimize` and `batch`. The reason line names every lossy change.
 
 Prints the disposition, the sizes, the saving and the time, the reason, and for an optimized file
 the object counts and the time per phase. The output file is always written: the verified
@@ -233,15 +235,19 @@ Optimizer options apply to `optimize`, `batch` and, where they make sense, to `v
 | `--no-prune` | 1.1. Keep resources no content uses | `PruneUnusedResources = false` |
 | `--no-compact` | 1.1. Do not rewrite content streams compactly | `CompactContentStreams = false` |
 | `--no-font-merge` | 1.1. Do not merge subsets of one TrueType font | `MergeFontSubsets = false` |
+| `--no-font-subset` | 1.4. Do not subset fully embedded TrueType and CFF fonts | `SubsetFonts = false` |
+| `--convert-type1` | 1.4. Rewrite Type 1 fonts as CFF (same outlines and hints; hinted rasterizers may draw a few small glyphs a pixel apart) | `ConvertType1Fonts` |
 | `--linearize` | 1.1. Write a linearized file (fast web view) | `Linearize` |
 | `--streaming` | 1.1. Read the input on demand and write the rewrite through a temporary file, proven there; no input size limit | `Streaming`, `MaxInputBytes` |
 | `--no-recompress` | Do not re-encode streams | `RecompressStreams = false` |
 | `--no-image-predictors` | Do not try PNG prediction on raw images | `UseImagePredictors = false` |
+| `--no-group4` | 1.1. Do not re-encode bilevel images as CCITT Group 4, nor from 1.4 as JBIG2 | `OptimizeBilevelImages = false` |
+| `--no-jbig2` | 1.4. Re-encode bilevel images as CCITT Group 4 only, never as JBIG2 | `UseJbig2 = false` |
 | `--no-jpeg` | Do not re-encode JPEG images | `OptimizeJpegImages = false` |
 | `--jpeg-quality <1-100>` | Requantize JPEG images, and the quality of new JPEGs (lossy) | `JpegQuality` |
 | `--max-dpi <n>` | 1.1. Downsample images drawn above 1.5 times n dpi to n (lossy) | `MaxImageDpi` |
 | `--max-bilevel-dpi <n>` | 1.2. The same for bilevel images, in place of `--max-dpi` (lossy) | `MaxBilevelImageDpi` |
-| `--to-jpeg` | 1.1. Re-encode photographic raw images as JPEG at `--jpeg-quality` (lossy) | `ConvertImagesToJpeg` |
+| `--to-jpeg` | 1.1. Re-encode photographic raw and JPEG 2000 images as JPEG at `--jpeg-quality` (lossy) | `ConvertImagesToJpeg` |
 | `--quantize` | 1.1. Reduce raw RGB images to a palette when that stays faithful (lossy) | `QuantizeImages` |
 | `--preset <balanced\|smallest>` | 1.1. A ready set of lossy options; options after it change it | `PdfOptimizerOptions.Balanced`, `Smallest` |
 | `--min-ssim <0-1>` | 1.1. Keep any image whose lossy change falls below this SSIM | `MinImageSsim` |
@@ -253,6 +259,8 @@ Optimizer options apply to `optimize`, `batch` and, where they make sense, to `v
 | `--strip-thumbnails` | Remove page thumbnails (not lossless) | `RemovePageThumbnails` |
 | `--strip-pieceinfo` | Remove application private data (not lossless) | `RemovePieceInfo` |
 | `--remove-usage-rights` | 1.3. Rewrite files whose only signature is Adobe Reader usage rights (`/UR3`), removing them | `RemoveUsageRights` |
+| `--password <password>` | 1.4 for `optimize` and `batch`. Open encrypted inputs with this user or owner password; the empty user password is tried too | `Password` |
+| `--no-encrypted` | 1.4. Leave encrypted files as they are. By default those that open are rewritten and encrypted again as they were | `OptimizeEncryptedFiles = false` |
 | `--min-saving <percent>` | Minimum saving to keep a rewrite (default 1) | `MinSavingPercent` |
 | `--threads <n>` | Threads per document (default: all cores; from 1.3, fewer when the memory the runtime reports is short) | `MaxDegreeOfParallelism` |
 | `--jobs <n>` | Documents in parallel for `batch` (default: all cores) | |
@@ -289,8 +297,8 @@ is the input.
 
 - The tool works on files only; it has no stdin or stdout mode.
 - Lossy options handle 8 bit gray, RGB and CMYK images, raw or JPEG; `--to-jpeg` needs
-  `--jpeg-quality`. JPEG 2000, JBIG2, CCITT, 16 bit, indexed, Lab, Separation and DeviceN images
-  keep their resolution.
+  `--jpeg-quality`. `--max-dpi` also reduces gray and RGB JPEG 2000 images and bilevel images,
+  which stay bilevel. 16 bit, indexed, Lab, Separation and DeviceN images keep their resolution.
 - By default the optimizer holds each document in memory while it processes it. For large image
   heavy files, lower `--threads` or `--jobs`, or use `--streaming`, which keeps memory bounded
   and needs room for the output in the temporary folder next to it. See

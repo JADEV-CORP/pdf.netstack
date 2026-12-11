@@ -68,6 +68,7 @@ export default defineConfig({
             'guides/edit-pages',
             'guides/large-files',
             'guides/cancellation-and-progress',
+            'guides/dependency-injection',
             'guides/drawing',
             'guides/fonts-and-text',
             'guides/images',
@@ -75,8 +76,10 @@ export default defineConfig({
             'guides/annotations',
             'guides/signatures',
             'guides/pdf-a',
+            'guides/accessibility',
             'guides/encryption',
             'guides/extract-text',
+            'guides/text-for-rag',
             'guides/extract-images',
             'guides/ocr',
             {

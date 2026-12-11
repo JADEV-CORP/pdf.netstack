@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.4.0 (unreleased)
+
+- Fonts: the optimizer subsets fully embedded TrueType and CFF fonts to the glyphs the document can
+  show (`SubsetFonts`, on by default, `--no-font-subset` to turn it off). `ConvertType1Fonts`
+  (`--convert-type1`, off by default) rewrites Type 1 programs as CFF. The proof checks both;
+  docs/FIDELITY.md lists the rules.
+- Encrypted files that open with the empty user password, or with the password given, are
+  optimized and encrypted again with the same dictionary, key and `/ID`; the proof compares both
+  files decrypted and requires the same protection (`OptimizeEncryptedFiles`, on by default,
+  `--no-encrypted` to turn it off).
+- `Linearize` with `UseObjectStreams` packs each part of the layout in object streams of its own:
+  NIST SP 800-53 comes out 4% over the plain rewrite, where it was 113% over. qpdf
+  `--check-linearization` passes.
+- Bilevel images are written as lossless JBIG2 when that is smaller than Group 4 (`UseJbig2`, on by
+  default, `--no-jbig2`), generic region coding only, decoded again before it is kept and checked
+  pixel by pixel by the proof. `OptimizationStatistics.ImagesRecodedAsJbig2` (`result.Statistics`)
+  counts them.
+- The optimizer allocates 70% less and its proof runs 35% faster on a text document, with the
+  same output bytes. The proof's decoding shares the rewrite's memory budget.
+- `PdfDocument.ReadText`, `ReadTextAsync` and `PdfPage.ReadText` return text for retrieval: reading
+  order, plain or Markdown (`PdfTextOptions.Format`), artifacts and hidden text left out and
+  reported in `PdfPageText.HiddenText`.
+- New package PdfNetStack.DataIngestion (preview): `PdfNetStackReader` for
+  Microsoft.Extensions.DataIngestion. New package PdfNetStack.Extensions.Hosting:
+  `services.AddPdfNetStack`, configuration binding, `IPdfOptimizer` and OpenTelemetry names in
+  `PdfNetStackTelemetry`.
+- Signing with a key outside the process: `IPdfSignatureProvider`, `PdfCertificateSignatureProvider`
+  and `PdfSigner.SignAsync`. Two step signing: `PrepareSignatureAsync` returns a
+  `PdfDeferredSignature`, which can be exported and imported, and `CompleteSignatureAsync` embeds
+  the signature. `IAsyncPdfRevocationSource` and `PdfRevocationValues` supply OCSP responses and
+  CRLs the application fetched itself.
+- `PdfInvoice.TryRead` reads the XML of Factur-X, ZUGFeRD and XRechnung invoices.
+- Tagged authoring through `PdfDocument.Structure`, and PDF/UA-1 output with
+  `PdfSaveOptions.Accessibility`: saving repairs what it can, then throws listing every rule the
+  content breaks that the library checks. Output was checked with veraPDF.
+
 ## 1.3.0 (2026-12-11)
 
 - `PdfLimits` bounds the work a whole document may cause; until now every limit applied to one

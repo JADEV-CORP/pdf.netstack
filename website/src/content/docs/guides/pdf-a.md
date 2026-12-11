@@ -11,6 +11,8 @@ faq:
     a: No. The sRGB output intent uses a profile the library computes from the sRGB definition, so nothing third party ships.
   - q: Can I make Factur-X or ZUGFeRD invoices?
     a: Yes. PdfInvoice.Attach embeds the invoice XML as factur-x.xml with the profile's relationship, and saving as PDF/A-3 writes the Factur-X XMP properties with their extension schema. Profiles MINIMUM to EXTENDED and XRECHNUNG are supported.
+  - q: How do I read the XML of a received Factur-X or ZUGFeRD invoice?
+    a: From version 1.4, PdfInvoice.TryRead finds the invoice XML in a Factur-X, ZUGFeRD or XRechnung PDF and returns it with the profile the XMP metadata declares. It never throws for a damaged file; it says why nothing was read.
   - q: Is the output checked with veraPDF?
     a: Yes. A CI job validates files of every part made by the library with veraPDF, 1b to 4f, including a Factur-X invoice signed to PAdES B-LTA.
 ---
@@ -119,6 +121,58 @@ also accepted for XRECHNUNG, as earlier ZUGFeRD 2 versions use), its `Relationsh
 PdfNetStack does not check the XML against the profile's schema or business rules: validate the
 invoice data before you attach it.
 
+## Read a received invoice
+
+:::note[Available since 1.4]
+:::
+
+`PdfInvoice.TryRead` reads the invoice of a Factur-X, ZUGFeRD or XRechnung PDF: the embedded XML,
+byte for byte, and what the document says about it. It returns false with the reason when there
+is none, and never throws for a damaged or unusual file.
+
+```csharp sample="pdfa-invoice-read.cs" region="read"
+```
+
+```text
+factur-x.xml, 372 bytes, relationship Alternative
+FacturX 1.0, profile EN16931 (EN 16931), PDF/A-3B
+Warnings: 0
+```
+
+The XML is looked for under the file name the XMP metadata declares, then under the names the
+specifications use: `factur-x.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml` and
+`xrechnung.xml`. The document's associated files come first and its other attachments second. The
+XML is parsed only to check it is well formed, with DTDs refused and no external entity
+resolved.
+
+| `PdfInvoiceData` | Meaning |
+|---|---|
+| `GetXml()` | The invoice XML as embedded; each call returns a new copy |
+| `FileName` | The attachment it was read from |
+| `Relationship` | The attachment's relationship, or null when it has none or an unknown one |
+| `Specification` | `FacturX` (Factur-X 1.0 and ZUGFeRD 2.1 and later), `Zugferd2` (ZUGFeRD 2.0), `Zugferd1`, or `Unknown` when the XMP metadata declares none |
+| `Profile` | The `PdfInvoiceProfile` the conformance level names; null when it is missing or unknown, and for ZUGFeRD 1.0 |
+| `ConformanceLevel`, `DocumentType`, `Version` | The XMP values as written, such as "EN 16931", "INVOICE" and "1.0" |
+| `PdfAPart`, `PdfAConformance` | The PDF/A part and level the XMP metadata declares |
+| `Warnings` | What the file does differently from the specifications without stopping the XML from being read |
+
+A file that departs from the specifications is still read, and `Warnings` says how:
+
+```csharp sample="pdfa-invoice-read.cs" region="warnings"
+```
+
+```text
+factur-x.xml: specification Unknown, profile unknown
+  The document has no XMP metadata.
+  The invoice attachment factur-x.xml is not declared as an associated file (/AF) of the document.
+  The invoice attachment's relationship is missing; Factur-X and ZUGFeRD expect Data, Source or Alternative.
+  The XMP metadata does not describe the invoice; its profile is unknown.
+  The document declares no PDF/A part; hybrid invoices are PDF/A-3 files.
+```
+
+`PdfFileRelationship` gained `Supplement` and `Unspecified` for what other producers write.
+`PdfInvoice.Attach` still accepts `Data`, `Source` and `Alternative` only, as Factur-X requires.
+
 ## Other attachments
 
 PDF/A-3 may embed files of any type: `doc.Attachments.Add(name, data, mimeType, description)`
@@ -144,7 +198,8 @@ so the fonts it uses must be embedded.
   files keep a classic xref table when the optimizer rewrites them.
 - Problems are reported, not repaired: PdfNetStack does not embed missing fonts, convert CMYK or
   remove scripts for you.
-- Invoice XML is checked for well formedness only, not against the Factur-X schemas or rules.
+- Invoice XML is checked for well formedness only, not against the Factur-X schemas or rules,
+  when it is attached and when it is read.
 
 ## Checked with veraPDF
 
@@ -154,6 +209,7 @@ tool, among them a Factur-X invoice signed to PAdES B-LTA.
 ## Related
 
 - [Signatures](/guides/signatures/): sign the archived file last, up to PAdES B-LTA
+- [Accessibility](/guides/accessibility/): tagged PDF and PDF/UA-1, alone or with PDF/A
 - [Fonts and text](/guides/fonts-and-text/): embedded fonts
 - [Low level objects](/guides/low-level-objects/)
-- API: [PdfSaveOptions](/api/pdfnetstack/pdfsaveoptions/), [PdfConformance](/api/pdfnetstack/pdfconformance/), [PdfAttachmentCollection](/api/pdfnetstack/pdfattachmentcollection/), [PdfAttachment](/api/pdfnetstack/pdfattachment/), [PdfInvoice](/api/pdfnetstack/pdfinvoice/), [PdfInvoiceOptions](/api/pdfnetstack/pdfinvoiceoptions/)
+- API: [PdfSaveOptions](/api/pdfnetstack/pdfsaveoptions/), [PdfConformance](/api/pdfnetstack/pdfconformance/), [PdfAttachmentCollection](/api/pdfnetstack/pdfattachmentcollection/), [PdfAttachment](/api/pdfnetstack/pdfattachment/), [PdfInvoice](/api/pdfnetstack/pdfinvoice/), [PdfInvoiceOptions](/api/pdfnetstack/pdfinvoiceoptions/), [PdfInvoiceData](/api/pdfnetstack/pdfinvoicedata/)

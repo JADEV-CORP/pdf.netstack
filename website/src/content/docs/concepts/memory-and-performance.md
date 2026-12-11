@@ -182,8 +182,9 @@ world corpus pass on .NET Framework 4.8. On .NET 9 and later, `System.IO.Compres
   `Save` with the optimizer on. A save with `Optimize = false` is written progressively, and the
   optimizer's `Streaming` mode (1.1) keeps memory bounded for files larger than memory; see
   [Large files](/guides/large-files/).
-- Linearized output (`Linearize`, 1.1) writes every object on its own, without object streams,
-  so it can be larger than the default output.
+- Linearized output (`Linearize`, 1.1) without object streams, as every linearized file was up
+  to 1.3 and as it still is with `UseObjectStreams = false`, writes every object on its own, so it
+  can be larger than the default output. From 1.4 it keeps object streams by default.
 - Faster text extraction and HTML layout are roadmap items.
 
 ## Related

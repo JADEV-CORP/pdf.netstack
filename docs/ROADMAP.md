@@ -90,5 +90,6 @@ every page, still gain about 2%, and their JPEG 2000 decoding takes 2 to 4 minut
 - Wrappers around external tools in the core packages, which stay pure managed code. Native code
   and external programs are allowed only in optional add-ons, such as ONNX Runtime and the
   Tesseract engine behind OCR.
-- Cloud or hosting integrations. PdfNetStack works on bytes and streams; where they come from is
-  up to the application. The samples in `samples/serverless` show the wiring for two hosts.
+- Integrations with a particular cloud. PdfNetStack works on bytes and streams; where they come
+  from is up to the application. `PdfNetStack.Extensions.Hosting` (1.4) registers the library with
+  .NET dependency injection, and the samples in `samples/serverless` show the wiring for two hosts.
