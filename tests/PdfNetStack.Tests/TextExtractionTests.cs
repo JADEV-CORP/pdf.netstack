@@ -779,4 +779,18 @@ public sealed class TextExtractionTests
         Assert.AreEqual(words, text.Split("abcdefghijkl").Length - 1);
         Assert.IsLessThan(40L << 20, allocated, "extracting the text allocated " + allocated + " bytes");
     }
+
+    [TestMethod]
+    public void ImageWithADamagedFilterChainIsListedAndFailsOnDecode()
+    {
+        PdfPage page = Page(
+            "q 10 0 0 10 0 0 cm /Im1 Do Q",
+            "/XObject<</Im1 10 0 R>>",
+            (10, "stream:/Type/XObject/Subtype/Image/Width 1/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8/Filter[5]|\0"));
+
+        PdfPageImage image = page.GetImages().Single();
+
+        Assert.IsNull(image.Encoding);
+        Assert.Throws<PdfFormatException>(() => image.Decode());
+    }
 }

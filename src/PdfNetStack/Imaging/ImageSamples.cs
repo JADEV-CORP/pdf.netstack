@@ -13,11 +13,20 @@ internal static class ImageSamples
     /// <summary>Pixels one image may have by default, as for PNG (2^28); <see cref="PdfLoadOptions.MaxImagePixels"/> lowers it per document.</summary>
     public const long MaxPixels = 1L << 28;
 
-    /// <summary>The image codec left after general filters, or null for raw samples.</summary>
+    /// <summary>The image codec left after general filters, or null for raw samples or a damaged filter chain.</summary>
     public static string? Encoding(PdfDocument doc, PdfDictionary dict)
     {
-        List<FilterSpec> filters = StreamCodec.GetFilters(dict, doc.Resolve);
-        return filters.Count > 0 && !StreamCodec.IsDecodable(filters[^1].Name) ? filters[^1].Name : null;
+        try
+        {
+            List<FilterSpec> filters = StreamCodec.GetFilters(dict, doc.Resolve);
+            return filters.Count > 0 && !StreamCodec.IsDecodable(filters[^1].Name) ? filters[^1].Name : null;
+        }
+        catch (StreamDecodeException)
+        {
+            // A damaged filter chain names no codec. Reading the image's data reports the damage as
+            // a PdfFormatException, so listing a page's images does not have to fail on it.
+            return null;
+        }
     }
 
     /// <summary>The data with general filters undone: a JPEG file for DCTDecode, samples when unencoded.</summary>
