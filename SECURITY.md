@@ -18,7 +18,9 @@ with. `PdfNetStack.Ocr.Models` holds data only and is versioned on its own.
 
 ## Reporting a vulnerability
 
-Report privately through GitHub: **Security > Report a vulnerability** on this repository.
+Report privately through GitHub:
+[**Security > Report a vulnerability**](https://github.com/JADEV-CORP/pdf.netstack/security/advisories/new)
+on this repository.
 Please do not open a public issue for crashes, hangs, memory exhaustion or anything that lets a
 crafted PDF escape the size and nesting limits.
 

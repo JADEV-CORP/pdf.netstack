@@ -75,7 +75,7 @@ PDFNETSTACK_CORPUS=/path/to/pdfs dotnet test -c Release --filter "FullyQualified
 For changes that affect output bytes, also compare renders with PDFium (development only):
 
 ```bash
-pip install pypdfium2 numpy
+pip install --require-hashes -r tools/corpus-requirements.txt
 dotnet run --project src/PdfNetStack.Cli -c Release -- batch /path/to/pdfs ./out
 python tools/render_compare.py /path/to/pdfs ./out
 ```
@@ -91,7 +91,7 @@ profile, checks every rewrite, extracts text and images before and after, and co
 renders:
 
 ```bash
-pip install pypdfium2 numpy
+pip install --require-hashes -r tools/corpus-requirements.txt
 python tools/fetch_corpus.py                       # into artifacts/corpus/files
 dotnet build tools/PdfNetStack.CorpusRunner -c Release
 python tools/corpus_bench.py                       # artifacts/corpus/report/report.md and .json
