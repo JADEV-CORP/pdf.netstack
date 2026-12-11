@@ -21,7 +21,7 @@ footer templates with page numbers, and options for a tagged PDF and a document 
 
 **Playwright for .NET.** A browser automation library from Microsoft. Its NuGet package bundles
 Node.js runtimes for Windows, Linux and macOS
-([NuGet](https://www.nuget.org/packages/Microsoft.Playwright/1.64.1), package contents), and
+([NuGet](https://www.nuget.org/packages/Microsoft.Playwright/1.65.2), package contents), and
 `playwright.ps1 install` downloads Chromium, Firefox and WebKit builds
 ([browsers](https://playwright.dev/dotnet/docs/browsers)). `Page.PdfAsync` "generates a pdf of the
 page with `print` css media". Its options include header and footer templates with page numbers,
@@ -40,8 +40,8 @@ PdfNetStack.
 
 ## Licensing in plain words
 
-- **Puppeteer Sharp.** MIT ([NuGet](https://www.nuget.org/packages/PuppeteerSharp/25.15.0)).
-- **Playwright for .NET.** MIT ([NuGet](https://www.nuget.org/packages/Microsoft.Playwright/1.64.1)).
+- **Puppeteer Sharp.** MIT ([NuGet](https://www.nuget.org/packages/PuppeteerSharp/26.1.0)).
+- **Playwright for .NET.** MIT ([NuGet](https://www.nuget.org/packages/Microsoft.Playwright/1.65.2)).
   The browsers they download come with their own licenses.
 - **PdfNetStack.Html.** MIT.
 
@@ -49,7 +49,7 @@ Read each license yourself before you decide. This page is not legal advice.
 
 ## Features
 
-| | PdfNetStack.Html 1.2.0 | Puppeteer Sharp 25.15.0 | Playwright for .NET 1.64.1 |
+| | PdfNetStack.Html 1.2.0 | Puppeteer Sharp 26.1.0 | Playwright for .NET 1.65.2 |
 |---|---|---|---|
 | License | MIT | MIT | MIT |
 | What runs | Managed .NET code in your process | A downloaded browser; PDF output needs Chrome headless | A bundled Node.js runtime and downloaded browsers |
@@ -65,7 +65,7 @@ Read each license yourself before you decide. This page is not legal advice.
 Sources: [Puppeteer Sharp repository](https://github.com/hardkoded/puppeteer-sharp),
 [Puppeteer Sharp `Page` API](https://www.puppeteersharp.com/api/PuppeteerSharp/Page/),
 [Puppeteer Sharp `PdfOptions` API](https://www.puppeteersharp.com/api/PuppeteerSharp/PdfOptions/)
-and [source at 25.15.0](https://github.com/hardkoded/puppeteer-sharp/blob/v25.15.0/lib/PuppeteerSharp/PdfOptions.cs)
+and [source at 26.1.0](https://github.com/hardkoded/puppeteer-sharp/blob/v26.1.0/lib/PuppeteerSharp/PdfOptions.cs)
 for the defaults, [Playwright browsers](https://playwright.dev/dotnet/docs/browsers),
 [Playwright `Page` API](https://playwright.dev/dotnet/docs/api/class-page#page-pdf), the NuGet
 pages linked above. Chrome added page margin boxes for printing and PDF export in version 131
@@ -97,4 +97,4 @@ the feature is not in the product's own documentation on the check date.
 Product names are trademarks of their respective owners, mentioned for reference only, without
 affiliation or endorsement.
 
-Checked on 2026-11-12.
+Checked on 2026-12-11.

@@ -97,4 +97,4 @@ Sources for the wkhtmltopdf column: [website](https://wkhtmltopdf.org/),
 Product names are trademarks of their respective owners, mentioned for reference only, without
 affiliation or endorsement.
 
-Checked on 2026-11-12.
+Checked on 2026-12-11.
