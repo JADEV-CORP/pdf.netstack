@@ -855,4 +855,27 @@ public sealed class TextExtractionTests
         Assert.AreEqual("X", text.Trim());
         Assert.IsLessThan(20L << 20, allocated, "extracting the text allocated " + allocated + " bytes");
     }
+
+    [TestMethod]
+    public void LongRunsOfNumbersAndNeutralsInARightToLeftLineAreOrderedInLinearTime()
+    {
+        // One Hebrew letter makes the paragraph right to left. Every digit looked for the nearest
+        // strong letter, every dash for the nearest letter with a level and every percent sign
+        // measured its run of terminators: each read as far back as the line goes, so 180,000
+        // letters took 40 seconds.
+        const int run = 60_000;
+        string text = "A" + new string('1', run) + new string('-', run) + new string('%', run);
+        PdfPage page = Page(
+            "BT /F1 1 Tf 0 700 Td (" + text + ") Tj ET",
+            "/Font<</F1 10 0 R>>",
+            (10, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/ToUnicode 11 0 R>>"),
+            (11, "stream:|" + CMap("1 beginbfchar <41> <05D0> endbfchar")));
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        string read = page.ExtractText();
+        clock.Stop();
+
+        Assert.AreEqual(1 + (3 * run), read.Count(c => c != ' '));
+        Assert.IsLessThan(10_000, clock.ElapsedMilliseconds, "extracting the text took " + clock.ElapsedMilliseconds + " ms");
+    }
 }
