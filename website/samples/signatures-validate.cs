@@ -26,7 +26,7 @@ var options = new PdfValidationOptions
 foreach (PdfSignatureInfo s in PdfSigner.Verify(signed, options))
 {
     PdfCertificateValidation v = s.Validation!;
-    Console.WriteLine($"{s.FieldName}: intact {s.IsIntact}, certificates {v.Status}, chain {v.Chain}, at {v.TimeSource} time");
+    Console.WriteLine($"{s.FieldName}: intact {s.IsIntact}, whole file {s.CoversWholeDocument}, certificates {v.Status}, chain {v.Chain}, at {v.TimeSource} time");
     foreach (PdfCertificateCheck c in v.Certificates)
     {
         Console.WriteLine($"  {c.Certificate.GetNameInfo(X509NameType.SimpleName, false)}: validity {c.Validity}, " +
