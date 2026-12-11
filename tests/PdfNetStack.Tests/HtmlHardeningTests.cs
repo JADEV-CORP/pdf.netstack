@@ -174,6 +174,40 @@ public sealed class HtmlHardeningTests
         Assert.IsLessThan(15_000, clock.ElapsedMilliseconds);
     }
 
+    /// <summary>The canvas of a document laid out 600px wide, as the converter paginates it.</summary>
+    private static BoxFragment Canvas(string html)
+    {
+        HtmlDocument doc = HtmlParser.Parse(html);
+        var resolver = new StyleResolver(CssMedia.Default);
+        resolver.AddDocument(doc);
+        BlockBox root = new BoxBuilder(resolver).Build(doc);
+        return new LayoutEngine(new FontResolver(null, useSystemFonts: false), WorkBudget.Unlimited()).Layout(root, 600);
+    }
+
+    [TestMethod]
+    public void PaginatingALongParagraphLooksAtEachLineBreakAFewTimes()
+    {
+        // 20,000 lines on hundreds of pages: each page tested every line break, 22 million tests.
+        BoxFragment canvas = Canvas("<p style=\"width:1px;overflow-wrap:anywhere\">" + new string('x', 20_000) + "</p>");
+
+        List<Paginator.Slice> pages = Paginator.Paginate(canvas, _ => 500, 100_000, null, null, out long steps);
+
+        Assert.IsGreaterThan(500, pages.Count);
+        Assert.IsLessThan(100_000, steps);
+    }
+
+    [TestMethod]
+    public void PaginatingManyBoxesKeptWholeLooksAtEachBoxAFewTimes()
+    {
+        // 10,000 boxes kept whole and the breaks between them: each break was tested against every box, 100 million tests.
+        BoxFragment canvas = Canvas(Repeat(10_000, i => "<div style=\"break-inside:avoid\">" + i + "</div>"));
+
+        List<Paginator.Slice> pages = Paginator.Paginate(canvas, _ => 500, 100_000, null, null, out long steps);
+
+        Assert.IsGreaterThan(300, pages.Count);
+        Assert.IsLessThan(100_000, steps);
+    }
+
     [TestMethod]
     [DoNotParallelize] // timing: parallel tests would slow the measured code on a small runner
     public void FixedBoxesRepeatedOnEveryPageCountTheirWholeSubtree()
