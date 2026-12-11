@@ -71,7 +71,7 @@ internal sealed class PageMaster
         foreach (var match in Matching(index, name).OrderBy(m => m.Specificity).ThenBy(m => m.Order)) declarations.AddRange(match.Rule.Declarations);
 
         // Size first: percentages in margins are of the page width.
-        List<CssValue>? size = declarations.LastOrDefault(d => d.Property == "size")?.Value;
+        List<CssValue>? size = LastValidSize(declarations, _root.FontSize);
         (double width, double height) = PageSize(size);
         ComputedStyle style = _resolver.ComputeDeclarations(declarations.Where(d => d.Property != "size"), _root);
         var geometry = new PageGeometry(width, height, BoxMetrics.Margins(style, width), style);
@@ -85,7 +85,7 @@ internal sealed class PageMaster
     internal static CssMedia DefaultPageArea(string pageStyle)
     {
         List<CssDeclaration> declarations = CssParser.ParseDeclarations(pageStyle);
-        (double width, double height) = PageSize(declarations.LastOrDefault(d => d.Property == "size")?.Value, 16);
+        (double width, double height) = PageSize(LastValidSize(declarations, 16), 16);
 
         // Margins compute as for a page with no document styles: no var(), em of the default font size.
         ComputedStyle style = new StyleResolver(CssMedia.Default).ComputeDeclarations(declarations.Where(d => d.Property != "size"), null);
@@ -93,40 +93,73 @@ internal sealed class PageMaster
         return new CssMedia(Math.Max(1, width - margins.Horizontal), Math.Max(1, height - margins.Vertical));
     }
 
-    /// <summary>The page size in px: a named size, one or two lengths, and an orientation.</summary>
+    /// <summary>
+    /// The value of the last size declaration CSS keeps. A value the grammar rejects drops its whole
+    /// declaration, so an earlier one applies; picking lengths out of a broken value instead could
+    /// make a page a few pixels wide.
+    /// </summary>
+    private static List<CssValue>? LastValidSize(List<CssDeclaration> declarations, double fontSize) =>
+        declarations.LastOrDefault(d => d.Property == "size" && ParseSize(d.Value, fontSize) is not null)?.Value;
+
+    /// <summary>The page size in px from a size value, or A4 when there is none or it is invalid.</summary>
     internal static (double Width, double Height) PageSize(List<CssValue>? value, double fontSize)
     {
-        (double w, double h) = (793.7007874, 1122.519685); // A4
-        if (value is null) return (w, h);
+        (double w, double h) = value is not null && ParseSize(value, fontSize) is { } size ? size : (A4Width, A4Height);
+
+        // PDF pages are 3 to 14400 units on a side (ISO 32000-1, Annex C).
+        return (Math.Max(4, Math.Min(MaxPageSide, w)), Math.Max(4, Math.Min(MaxPageSide, h)));
+    }
+
+    private const double A4Width = 793.7007874, A4Height = 1122.519685;
+
+    /// <summary>
+    /// Parses <c>size</c> as CSS Paged Media defines it: one or two positive lengths, <c>auto</c>,
+    /// or a named size and an orientation in either order, each at most once. Null when the value
+    /// is anything else.
+    /// </summary>
+    private static (double Width, double Height)? ParseSize(List<CssValue> value, double fontSize)
+    {
         var lengths = new List<double>();
+        (double W, double H, bool Inches)? named = null;
         bool? landscape = null;
+        bool auto = false;
+        int parts = 0;
         foreach (CssValue v in value)
         {
             if (v.IsWhitespace) continue;
+            parts++;
             if (v.IsToken && v.Token.Type == CssTokenType.Ident)
             {
                 string k = v.Token.Value.ToLowerInvariant();
-                if (k == "landscape") landscape = true;
-                else if (k == "portrait") landscape = false;
-                else if (Sizes.TryGetValue(k, out var named))
-                {
-                    double scale = named.Inches ? 96 : 96 / 25.4;
-                    (w, h) = (named.W * scale, named.H * scale);
-                }
+                if (k == "auto" && !auto) auto = true;
+                else if (k is "landscape" or "portrait" && landscape is null) landscape = k == "landscape";
+                else if (named is null && Sizes.TryGetValue(k, out var size)) named = size;
+                else return null;
             }
             else if (v.IsToken && v.Token.Type == CssTokenType.Dimension && ToPx(v.Token, fontSize) is double px && px > 0)
             {
                 lengths.Add(px);
             }
+            else
+            {
+                return null;
+            }
         }
 
-        if (lengths.Count == 1) (w, h) = (lengths[0], lengths[0]);
-        else if (lengths.Count >= 2) (w, h) = (lengths[0], lengths[1]);
+        if (auto) return parts == 1 ? (A4Width, A4Height) : null;
+        if (lengths.Count > 0) return parts == lengths.Count && parts <= 2 ? (lengths[0], lengths[lengths.Count - 1]) : null;
+        if (parts == 0) return null;
+
+        (double w, double h) = (A4Width, A4Height);
+        if (named is { } n)
+        {
+            double scale = n.Inches ? 96 : 96 / 25.4;
+            (w, h) = (n.W * scale, n.H * scale);
+        }
+
         if (landscape == true && h > w) (w, h) = (h, w);
         if (landscape == false && w > h) (w, h) = (h, w);
-
-        // PDF pages are 3 to 14400 units on a side (ISO 32000-1, Annex C).
-        return (Math.Max(4, Math.Min(MaxPageSide, w)), Math.Max(4, Math.Min(MaxPageSide, h)));
+        return (w, h);
     }
 
     private static double? ToPx(CssToken t, double fontSize) => t.Unit switch
@@ -207,16 +240,17 @@ internal static class Paginator
 
     /// <param name="root">The laid out canvas.</param>
     /// <param name="pageHeight">The page area height of each page, from the first page of the canvas.</param>
-    /// <param name="maxPages">The most pages allowed.</param>
+    /// <param name="maxPages">The most pages the whole document may have.</param>
     /// <param name="start">Where the pages start, when the canvas holds content before them that other pages show.</param>
     /// <param name="last">The box whose end is the end of the pages, when content after it shows on other pages.</param>
-    /// <exception cref="HtmlConversionException">The canvas needs more than <paramref name="maxPages"/> pages.</exception>
-    public static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start = null, BoxFragment? last = null) =>
-        Paginate(root, pageHeight, maxPages, start, last, out _);
+    /// <param name="pagesBefore">The pages of the document before this canvas, which count towards <paramref name="maxPages"/>.</param>
+    /// <exception cref="HtmlConversionException">The document needs more than <paramref name="maxPages"/> pages.</exception>
+    public static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start = null, BoxFragment? last = null, int pagesBefore = 0) =>
+        Paginate(root, pageHeight, maxPages, start, last, out _, pagesBefore);
 
-    /// <inheritdoc cref="Paginate(BoxFragment, Func{int, double}, int, double?, BoxFragment?)"/>
+    /// <inheritdoc cref="Paginate(BoxFragment, Func{int, double}, int, double?, BoxFragment?, int)"/>
     /// <param name="steps">The breaks and ranges looked at, so tests can check the work grows with the breaks, not with breaks times pages.</param>
-    internal static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start, BoxFragment? last, out long steps)
+    internal static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start, BoxFragment? last, out long steps, int pagesBefore = 0)
     {
         var candidates = new List<Candidate>();
         var avoid = new List<(double Top, double Bottom)>();
@@ -243,7 +277,7 @@ internal static class Paginator
         {
             // Every page takes another slice, so the limit also ends a canvas whose positions are
             // too large for a page height to move them.
-            if (slices.Count >= maxPages) throw new HtmlConversionException($"The document needs more than {maxPages} pages (HtmlConverterOptions.MaxPages).");
+            if (pagesBefore + slices.Count >= maxPages) throw new HtmlConversionException($"The document needs more than {maxPages} pages. Set HtmlConverterOptions.MaxPages to allow more; unset, it scales with the length of the HTML.");
             double height = pageHeight(slices.Count);
             List<RepeatedHeader> headers = repeats
                 .Where(r => top > r.Start + Epsilon && top < r.End - Epsilon)

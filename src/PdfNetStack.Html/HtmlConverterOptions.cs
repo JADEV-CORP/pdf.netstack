@@ -82,18 +82,30 @@ public sealed class HtmlConverterOptions
     public Func<string, PdfHyphenator?>? Hyphenators { get; init; }
 
     /// <summary>
-    /// The most pages a conversion may produce. Default 10000. A document that needs more, such as
-    /// one whose sizes run to kilometres, ends with <see cref="HtmlConversionException"/> instead of
-    /// using memory without bound.
+    /// The most pages a conversion may produce. A document that needs more, such as one whose
+    /// sizes run to kilometres or whose page area is a few pixels, ends with
+    /// <see cref="HtmlConversionException"/> instead of using memory without bound. Each page costs
+    /// tens of kilobytes, so when this is not set the limit scales with the input: 500 pages plus
+    /// one per 1024 characters of the HTML, and never more than 10000. Reading it while it is not
+    /// set returns 10000, the most the scaled limit can be. Documents of more than 500 pages with
+    /// less HTML than that per page, such as a run of labels, need it set. Once set, it is the
+    /// limit whatever the input, counted over all the pages of the document.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>
     public int MaxPages
     {
-        get => _maxPages;
+        get => _maxPages ?? MaxScaledPages;
         init => _maxPages = value >= 1 ? value : throw new ArgumentOutOfRangeException(nameof(MaxPages), value, "At least one page.");
     }
 
-    private readonly int _maxPages = 10_000;
+    /// <summary>The page limit as set, or null when it scales with the input; for copies of these options.</summary>
+    internal int? MaxPagesSetting
+    {
+        get => _maxPages;
+        init => _maxPages = value is null or >= 1 ? value : throw new ArgumentOutOfRangeException(nameof(MaxPagesSetting), value, "At least one page.");
+    }
+
+    private readonly int? _maxPages;
 
     /// <summary>
     /// The most style work a conversion may do: one unit per rule considered for an element, per
@@ -135,12 +147,23 @@ public sealed class HtmlConverterOptions
     private const long LayoutAllowance = 1_000_000;
     private const long LayoutPerCharacter = 20;
 
+    // Pages are the exception: a page costs the same whatever made it, and a few characters can
+    // make thousands of them, through a large length or a tiny page area. An empty page costs
+    // about 30 KB and a page of borders about 65 KB, drawn and then saved, so the pages any
+    // document may have cost about 30 MB, and the input pays for the rest at 1024 characters a
+    // page, under 64 bytes a character.
+    private const int PageAllowance = 500;
+    private const int CharactersPerPage = 1024;
+    private const int MaxScaledPages = 10_000;
+
     private readonly long? _maxStyleWork;
     private readonly long? _maxLayoutWork;
 
     internal long StyleWorkFor(string html) => _maxStyleWork ?? Scaled(StyleAllowance, StylePerCharacter, (long)html.Length + (StyleSheet?.Length ?? 0));
 
     internal long LayoutWorkFor(string html) => _maxLayoutWork ?? Scaled(LayoutAllowance, LayoutPerCharacter, html.Length);
+
+    internal int PagesFor(string html) => _maxPages ?? Math.Min(MaxScaledPages, PageAllowance + (html.Length / CharactersPerPage));
 
     private static long Scaled(long allowance, long perCharacter, long characters) =>
         characters >= (long.MaxValue - allowance) / perCharacter ? long.MaxValue : allowance + (perCharacter * characters);

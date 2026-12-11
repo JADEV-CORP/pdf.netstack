@@ -316,6 +316,30 @@ public sealed class Jbig2DecoderTests
         Assert.IsTrue(packed.All(b => b == 0), "The black default page is replaced by white regions.");
     }
 
+    /// <summary>
+    /// The MMR decoder's row arrays start small and grow with the changes it decodes. Noise rows,
+    /// hundreds of changes each, decode to the rows the Group 4 encoder was given, and the rows
+    /// after the EOFB stay white.
+    /// </summary>
+    [TestMethod]
+    public void MmrRowsWithManyChangesDecodeExactly()
+    {
+        const int width = 1203, coded = 24, height = coded + 8, stride = (width + 7) / 8;
+        var rows = new byte[stride * coded];
+        new Random(7).NextBytes(rows);
+
+        // The padding bits after the last column are not part of the image.
+        for (int y = 0; y < coded; y++) rows[(y * stride) + stride - 1] &= unchecked((byte)(0xFF << ((8 * stride) - width)));
+        byte[] mmr = CcittEncoder.EncodeGroup4(rows, width, coded, blackIs1: true, int.MaxValue)!;
+
+        byte[] page = [.. Be(width), .. Be(height), .. Be(0), .. Be(0), 0, 0, 0];
+        byte[] stream = [.. Segment(0, 48, page), .. Segment(1, 38, [.. RegionInfo(width, height), 1, .. mmr])];
+        byte[] packed = Jbig2Decoder.Decode(stream, null, width, height);
+
+        CollectionAssert.AreEqual(rows, packed.Take(rows.Length).ToArray());
+        Assert.IsTrue(packed.Skip(rows.Length).All(b => b == 0), "Rows after the EOFB stay white.");
+    }
+
     private static Jbig2Bitmap Random(Random random, int width, int height)
     {
         Jbig2Bitmap bitmap = Jbig2Bitmap.Create(width, height, new Jbig2Budget(1L << 30));

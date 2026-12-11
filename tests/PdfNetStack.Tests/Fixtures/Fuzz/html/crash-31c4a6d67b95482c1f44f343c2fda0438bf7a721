@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><style>
+body { font-family: Helvetica; margin: 024444444444444444444444444444444444444444444444444444444mm } h1 { color: #1E3A8A }
+table {$border-collapse: col$lapse } td { \border: 1px solid #999; padding: 4px }
+.row { display: flex; gap: 8px } .row div { flex: 1; background: #EFF6FF }
+@page { size: A4; @bottom-center { conuent: counter(page) } }
+</<te>lys/head><body>
+<h1>Invoice</h1><p dir="rtl">مرحبا</p><ul><li>One</li><li>Two<mily: Helvetica; margin: 20mm } h1 { color: #1E3A8A }Jtable {$border-collapse: col$lapse } td { \border: 1px solid #999; padding: 4px }
+.row { display: flex; gap: 8px } .row div { flex: 1; background: #EFF6FF }
+@page { sizily: Helvetica; margin: 024444444444444444444444444444444444444444444444444444444mm } h1 { color: #1E3A8A }
+table {$border-collapse: col$lapse } td { \border: 1px solid #999; padding: 4px }><td>12.00</td></tr><tr><td cols&&&&&&&&&&&&&&&&&&&&&&&&&&&&age { si&&&pan="2">Total</td></tr></table>
+<div class="row"><div>A</div><div>B</div></div>
+</body></html>

@@ -151,7 +151,7 @@ public static class HtmlConverter
         BlockBox root = builder.Build(doc);
         var running = new RunningElements(builder.Running, builder.PageCounters, resolver, fonts, resources.LoadImage, budget);
         var master = new PageMaster(resolver, root.Style, options.PageStyle);
-        List<PageRun> runs = LayoutRuns(root, master, fonts, options.MaxPages, budget);
+        List<PageRun> runs = LayoutRuns(root, master, fonts, options.PagesFor(html), budget);
 
         var pdf = PdfDocument.Create();
         Metadata(pdf, doc);
@@ -296,7 +296,7 @@ public static class HtmlConverter
         {
             using (named.Keep(i))
             {
-                PageRun run = LayoutRun(root, master, fonts, first, maxPages - first, named.Name(i), named.First(i), named.Last(i), budget);
+                PageRun run = LayoutRun(root, master, fonts, first, maxPages, named.Name(i), named.First(i), named.Last(i), budget);
                 runs.Add(run);
                 first += run.Slices.Count;
             }
@@ -305,6 +305,8 @@ public static class HtmlConverter
         return runs;
     }
 
+    /// <param name="first">The pages of the runs before this one, which count towards <paramref name="maxPages"/>.</param>
+    /// <param name="maxPages">The most pages the whole document may have.</param>
     /// <param name="start">The box after the break the run starts at, or null for the first run.</param>
     /// <param name="end">The box before the break the run ends at, or null for the last run.</param>
     private static PageRun LayoutRun(BlockBox root, PageMaster master, FontResolver fonts, int first, int maxPages, string? name, Box? start, Box? end, WorkBudget budget)
@@ -315,7 +317,7 @@ public static class HtmlConverter
         BoxFragment? startFragment = start is null ? null : NamedPages.Find(layout, start);
         BoxFragment? endFragment = end is null ? null : NamedPages.Find(layout, end);
         double? top = startFragment is null ? null : NamedPages.Start(startFragment);
-        List<Paginator.Slice> slices = Paginator.Paginate(layout, i => master.Geometry(first + i, name).ContentHeight, maxPages, top, endFragment);
+        List<Paginator.Slice> slices = Paginator.Paginate(layout, i => master.Geometry(first + i, name).ContentHeight, maxPages, top, endFragment, first);
         return new PageRun(layout, engine, slices, name, first);
     }
 
@@ -460,7 +462,7 @@ public static class HtmlConverter
                 Tagged = options.Tagged,
                 SaveOptions = options.SaveOptions,
                 Hyphenators = options.Hyphenators,
-                MaxPages = options.MaxPages,
+                MaxPagesSetting = options.MaxPagesSetting,
                 MaxStyleWork = options.MaxStyleWork,
                 MaxLayoutWork = options.MaxLayoutWork,
                 ResourceLoaderAsync = options.ResourceLoaderAsync,

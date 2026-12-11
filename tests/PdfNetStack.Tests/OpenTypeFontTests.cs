@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using PdfNetStack.Drawing;
@@ -334,6 +335,91 @@ public sealed class OpenTypeFontTests
         w.U32(0);
         w.U32(0);
         Assert.ThrowsExactly<FontFormatException>(() => PdfOpenTypeFont.Load(w.ToArray()));
+    }
+
+    [TestMethod]
+    public void WoffTablesInflateToTheirDeclaredSize()
+    {
+        // The first buffer for a table is about four times its compressed size, so this one, which
+        // inflates far past that, grows on the way and must still come out whole.
+        byte[] ttf = Fixture("Test-Regular.ttf");
+        byte[] pattern = new byte[300_000];
+        for (int i = 0; i < pattern.Length; i++) pattern[i] = (byte)(i % 251);
+        byte[] woff = Woff(ttf, ("zpad", pattern));
+        CollectionAssert.AreEqual(pattern, OpenTypeFile.Parse(woff, 0).Table("zpad").ToArray());
+        Assert.AreEqual(PdfOpenTypeFont.Load(ttf).MeasureString("AV To", 12), PdfOpenTypeFont.Load(woff).MeasureString("AV To", 12));
+    }
+
+    [TestMethod]
+    public void WoffTableClaimingMoreThanItsDataCostsLittle()
+    {
+        // A few bytes of deflate data declaring a 100 MB table: memory follows the data, not the claim.
+        byte[] woff = Woff(Fixture("Test-Regular.ttf"), ("zpad", new byte[16]), declared: 100_000_000);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var e = Assert.ThrowsExactly<FontFormatException>(() => PdfOpenTypeFont.Load(woff));
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        StringAssert.Contains(e.Message, "truncated");
+        Assert.IsLessThan(4L << 20, allocated);
+    }
+
+    /// <summary>
+    /// A WOFF 1.0 file holding the tables of <paramref name="sfnt"/> and <paramref name="extra"/>,
+    /// each zlib compressed unless that would not make it smaller. <paramref name="declared"/>
+    /// replaces the original size written for <paramref name="extra"/>.
+    /// </summary>
+    private static byte[] Woff(byte[] sfnt, (string Tag, byte[] Data) extra, int? declared = null)
+    {
+        static int Be32(byte[] b, int at) => (b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3];
+        static int Padded(int n) => (n + 3) & ~3;
+
+        var tables = new List<(string Tag, byte[] Data, int Original)>();
+        int count = (sfnt[4] << 8) | sfnt[5];
+        for (int i = 0; i < count; i++)
+        {
+            int r = 12 + 16 * i;
+            byte[] data = sfnt.AsSpan(Be32(sfnt, r + 8), Be32(sfnt, r + 12)).ToArray();
+            tables.Add((Encoding.ASCII.GetString(sfnt, r, 4), data, data.Length));
+        }
+
+        tables.Add((extra.Tag, extra.Data, declared ?? extra.Data.Length));
+        var stored = tables.Select(t => Zlib(t.Data) is { } z && z.Length < t.Original ? z : t.Data).ToList();
+
+        var w = new FontWriter();
+        w.Bytes("wOFF"u8);
+        w.U32((uint)Be32(sfnt, 0));
+        w.U32((uint)(44 + 20 * tables.Count + stored.Sum(d => Padded(d.Length))));
+        w.U16(tables.Count);
+        w.U16(0);
+        w.U32((uint)(12 + 16 * tables.Count + tables.Sum(t => Padded(t.Original))));
+        for (int i = 0; i < 6; i++) w.U32(0);
+        int offset = 44 + 20 * tables.Count;
+        for (int i = 0; i < tables.Count; i++)
+        {
+            w.Bytes(Encoding.ASCII.GetBytes(tables[i].Tag));
+            w.U32((uint)offset);
+            w.U32((uint)stored[i].Length);
+            w.U32((uint)tables[i].Original);
+            w.U32(0);
+            offset += Padded(stored[i].Length);
+        }
+
+        foreach (byte[] data in stored)
+        {
+            w.Bytes(data);
+            for (int pad = data.Length; pad < Padded(data.Length); pad++) w.U8(0);
+        }
+
+        return w.ToArray();
+    }
+
+    /// <summary>A zlib header, which the WOFF decoder skips, then raw deflate. The decoder stops at the end of the deflate stream, so no Adler-32 trailer follows.</summary>
+    private static byte[] Zlib(byte[] data)
+    {
+        using var output = new MemoryStream();
+        output.WriteByte(0x78);
+        output.WriteByte(0x9C);
+        using (var deflate = new DeflateStream(output, CompressionLevel.Optimal, leaveOpen: true)) deflate.Write(data, 0, data.Length);
+        return output.ToArray();
     }
 
     [TestMethod]

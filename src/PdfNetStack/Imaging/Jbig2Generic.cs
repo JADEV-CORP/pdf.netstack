@@ -20,6 +20,9 @@ internal static class Jbig2Generic
     // 6.2.5.7, Figures 8 to 11: the context that codes SLTP, in this decoder's pixel order.
     private static readonly int[] TypicalContext = [0x9B25, 0x0795, 0x00E5, 0x0195];
 
+    // Room for the changes of an MMR row before it grows: enough for most rows of text.
+    private const int InitialChanges = 64;
+
     /// <summary>
     /// 6.2.5: decodes a <paramref name="width"/> by <paramref name="height"/> bitmap with template
     /// <paramref name="template"/>, its AT pixels in <paramref name="at"/> as x, y pairs.
@@ -217,14 +220,16 @@ internal static class Jbig2Generic
         var bits = new CcittDecoder.BitReader(data);
         if (columns == 0) return (b, 0);
 
-        // A row has at most columns + 1 changes, plus the two sentinels past them.
-        var reference = new int[columns + 4];
-        var coding = new int[columns + 4];
+        // The changes of the row and of the row above, plus the two sentinels past them. A row has
+        // at most columns + 1 changes, but each takes at least one coded bit, so the arrays start
+        // small and grow with the changes decoded: a width the data does not fill costs nothing.
+        var reference = new int[Math.Min(columns + 4, InitialChanges)];
+        var coding = new int[reference.Length];
         int referenceCount = 0;
         for (int y = 0; y < b.Height; y++)
         {
             if (bits.AtEnd) break;
-            int count = ReadRow(ref bits, reference, referenceCount, coding, columns);
+            int count = ReadRow(ref bits, reference, referenceCount, ref coding, columns);
             if (count < 0) break;
 
             // Black between every other pair of changes, white first.
@@ -241,8 +246,12 @@ internal static class Jbig2Generic
         return (b, bits.Position);
     }
 
-    /// <summary>One T.6 row coded against the reference row above. Returns its changes, or -1.</summary>
-    private static int ReadRow(ref CcittDecoder.BitReader bits, int[] reference, int referenceCount, int[] coding, int columns)
+    /// <summary>
+    /// One T.6 row coded against the reference row above. Returns its changes, or -1.
+    /// <paramref name="coding"/> grows when the row needs more room; <paramref name="reference"/>
+    /// has room for its changes and the two sentinels.
+    /// </summary>
+    private static int ReadRow(ref CcittDecoder.BitReader bits, int[] reference, int referenceCount, ref int[] coding, int columns)
     {
         reference[referenceCount] = columns;
         reference[referenceCount + 1] = columns;
@@ -267,7 +276,7 @@ internal static class Jbig2Generic
                 {
                     int first = CcittDecoder.ReadRun(ref bits, color == 0);
                     int second = first < 0 ? -1 : CcittDecoder.ReadRun(ref bits, color != 0);
-                    if (second < 0 || count + 2 > columns + 2) return -1;
+                    if (second < 0 || !Reserve(ref coding, count + 2, columns)) return -1;
                     int a1 = Math.Min(columns, Math.Max(a0, 0) + first), a2 = Math.Min(columns, a1 + second);
                     coding[count++] = a1;
                     coding[count++] = a2;
@@ -278,7 +287,7 @@ internal static class Jbig2Generic
                 case >= -3 and <= 3:
                 {
                     int a1 = b1 + mode;
-                    if (a1 < Math.Max(a0, 0) || a1 > columns || count + 1 > columns + 2) return -1;
+                    if (a1 < Math.Max(a0, 0) || a1 > columns || !Reserve(ref coding, count + 1, columns)) return -1;
                     coding[count++] = a1;
                     a0 = a1;
                     color ^= 1;
@@ -292,5 +301,17 @@ internal static class Jbig2Generic
 
         while (count > 0 && coding[count - 1] >= columns) count--;
         return count;
+    }
+
+    /// <summary>
+    /// Makes room in <paramref name="changes"/> for <paramref name="needed"/> changes and the two
+    /// sentinels, doubling it up to the most a row of <paramref name="columns"/> can hold. False
+    /// when a row would have more changes than that, which only damaged data asks for.
+    /// </summary>
+    private static bool Reserve(ref int[] changes, int needed, int columns)
+    {
+        if (needed > columns + 2) return false;
+        if (needed + 2 > changes.Length) Array.Resize(ref changes, (int)Math.Min(columns + 4L, Math.Max(needed + 2L, 2L * changes.Length)));
+        return true;
     }
 }

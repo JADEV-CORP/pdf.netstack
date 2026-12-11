@@ -81,11 +81,17 @@ public sealed class HtmlLimitsTests
     [DataRow("display: inline-block; height: 1e300px")]
     public void HostileSizesConvertWithinTheLimits(string declaration)
     {
-        // Each of these once ran pagination out of memory; now the page count is bounded.
-        byte[] pdf = HtmlConverter.ConvertToPdf($"<p style=\"{declaration}\">Hello</p><p>after</p>", Standard);
+        // Each of these once ran pagination out of memory; now the page count is bounded. With the
+        // limit set as it once was by default, a clamped length still runs to a thousand pages.
+        string html = $"<p style=\"{declaration}\">Hello</p><p>after</p>";
+        byte[] pdf = HtmlConverter.ConvertToPdf(html, new HtmlConverterOptions { UseSystemFonts = false, MaxPages = 10_000 });
         PdfDocument doc = PdfDocument.Open(pdf);
         Assert.IsLessThanOrEqualTo(2000, doc.Pages.Count, declaration);
         Assert.IsTrue(doc.Pages.All(p => p.Width <= 14400 && p.Height <= 14400));
+
+        // By default, the 40 characters of the document allow 500 pages.
+        if (doc.Pages.Count > Standard.PagesFor(html)) Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertToPdf(html, Standard), declaration);
+        else Assert.HasCount(doc.Pages.Count, PdfDocument.Open(HtmlConverter.ConvertToPdf(html, Standard)).Pages, declaration);
     }
 
     [TestMethod]
@@ -107,8 +113,40 @@ public sealed class HtmlLimitsTests
         // A tall box counts the same, and named page runs share the one limit.
         Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertToPdf("<p style=\"margin-top: 1e300px\">x</p>", new HtmlConverterOptions { UseSystemFonts = false, MaxPages = 100 }));
         string named = "<style>.w { page: wide } @page wide { size: A4 landscape }</style>" + string.Concat(Enumerable.Range(0, 6).Select(i => $"<p class=w>{i}</p><p style=\"break-before: page\">{i}</p>"));
-        Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertToPdf(named, new HtmlConverterOptions { UseSystemFonts = false, MaxPages = 5 }));
+        var namedError = Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertToPdf(named, new HtmlConverterOptions { UseSystemFonts = false, MaxPages = 5 }));
+        StringAssert.Contains(namedError.Message, "more than 5 pages");
 
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new HtmlConverterOptions { MaxPages = 0 });
+    }
+
+    /// <summary>
+    /// Unset, the page limit scales with the input: 500 pages plus one per 1024 characters, at
+    /// most 10000. A box a million px tall, 37 characters, made over a thousand pages and 31 MB,
+    /// and 2 KB of fuzzed HTML whose page area was a pixel made 6286 pages and 280 MB. Set, the
+    /// limit is the value whatever the input, as before.
+    /// </summary>
+    [TestMethod]
+    public void ThePageLimitScalesWithTheInputUnlessSet()
+    {
+        Assert.AreEqual(10_000, Standard.MaxPages);
+        Assert.AreEqual(500, Standard.PagesFor(""));
+        Assert.AreEqual(600, Standard.PagesFor(new string('x', 100 * 1024)));
+        Assert.AreEqual(10_000, Standard.PagesFor(new string('x', 10 << 20)));
+        Assert.AreEqual(20, new HtmlConverterOptions { MaxPages = 20 }.PagesFor(new string('x', 100 * 1024)));
+
+        const string tall = "<div style=\"height: 1000000px\"></div>";
+        var e = Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertToDocument(tall, Standard));
+        StringAssert.Contains(e.Message, "500 pages");
+        Assert.IsGreaterThan(1000, HtmlConverter.ConvertToDocument(tall, new HtmlConverterOptions { UseSystemFonts = false, MaxPages = 10_000 }).Pages.Count);
+    }
+
+    /// <summary>A long document that brings its own HTML is not refused: 600 pages of about 200 characters each.</summary>
+    [TestMethod]
+    public void LongDocumentsWithTheirOwnHtmlKeepTheirPages()
+    {
+        string text = string.Concat(Enumerable.Repeat("Each page has a line of its own text. ", 5));
+        string html = string.Concat(Enumerable.Range(0, 600).Select(i => $"<p style=\"break-before: page\">{i}. {text}</p>"));
+        Assert.IsGreaterThan(600, Standard.PagesFor(html));
+        Assert.HasCount(600, HtmlConverter.ConvertToDocument(html, Standard).Pages);
     }
 }

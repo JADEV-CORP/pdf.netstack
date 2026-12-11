@@ -457,25 +457,28 @@ public sealed class Jpeg2000DecoderTests
     }
 
     /// <summary>
-    /// A codestream of one tile that codes no coefficients: SIZ, a 5/3 COD with five levels and
-    /// one layer, QCD, then an empty packet, one byte, for each resolution and component.
+    /// A codestream that codes no coefficients: SIZ, a 5/3 COD with five levels and one layer,
+    /// QCD, then in each tile an empty packet, one byte, for each resolution and component.
     /// </summary>
-    private static byte[] EmptyCodestream(int width, int height, int components)
+    /// <param name="tile">The side of the square tiles, or 0 for one tile.</param>
+    /// <param name="blockExponent">The code-blocks' side is 2 to the power of this plus 2.</param>
+    private static byte[] EmptyCodestream(int width, int height, int components, int tile = 0, int blockExponent = 4)
     {
         var bytes = new List<byte> { 0xFF, 0x4F };
         void U16(int v) => bytes.AddRange([(byte)(v >> 8), (byte)v]);
         void U32(long v) => bytes.AddRange([(byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v]);
 
+        int tileWidth = tile > 0 ? tile : width, tileHeight = tile > 0 ? tile : height;
         U16(0xFF51);
         U16(38 + (3 * components));
         U16(0);
-        foreach (long v in new long[] { width, height, 0, 0, width, height, 0, 0 }) U32(v);
+        foreach (long v in new long[] { width, height, 0, 0, tileWidth, tileHeight, 0, 0 }) U32(v);
         U16(components);
         for (int c = 0; c < components; c++) bytes.AddRange([7, 1, 1]);
 
         U16(0xFF52);
         U16(12);
-        bytes.AddRange([0, 0, 0, 1, (byte)(components >= 3 ? 1 : 0), 5, 4, 4, 0, 1]);
+        bytes.AddRange([0, 0, 0, 1, (byte)(components >= 3 ? 1 : 0), 5, (byte)blockExponent, (byte)blockExponent, 0, 1]);
 
         U16(0xFF5C);
         U16(19);
@@ -483,15 +486,36 @@ public sealed class Jpeg2000DecoderTests
         for (int r = 0; r < 5; r++) bytes.AddRange([9 << 3, 9 << 3, 10 << 3]);
 
         int packets = 6 * components;
-        U16(0xFF90);
-        U16(10);
-        U16(0);
-        U32(12 + 2 + packets);
-        bytes.AddRange([0, 1]);
-        U16(0xFF93);
-        bytes.AddRange(new byte[packets]);
+        int tiles = ((width + tileWidth - 1) / tileWidth) * ((height + tileHeight - 1) / tileHeight);
+        for (int t = 0; t < tiles; t++)
+        {
+            U16(0xFF90);
+            U16(10);
+            U16(t);
+            U32(12 + 2 + packets);
+            bytes.AddRange([0, 1]);
+            U16(0xFF93);
+            bytes.AddRange(new byte[packets]);
+        }
+
         U16(0xFFD9);
         return [.. bytes];
+    }
+
+    /// <summary>
+    /// Code-blocks are paid for once for the whole image, out of what the limit leaves beside the
+    /// planes. 64 tiles of 1024 code-blocks each pass any count per tile, but together they take
+    /// about 8 MB, more than a 6 MB limit leaves beside the 4 MB plane. 16 MB leaves room for them.
+    /// </summary>
+    [TestMethod]
+    public void CodeBlocksCountForTheWholeImage()
+    {
+        byte[] data = EmptyCodestream(1024, 1024, 1, tile: 128, blockExponent: 0);
+        Assert.ThrowsExactly<Jpeg2000FormatException>(() => Jpeg2000Decoder.Decode(data, 6L << 20));
+
+        Jpeg2000Image image = Jpeg2000Decoder.Decode(data, 16L << 20);
+        Assert.HasCount(1024 * 1024, image.Channels[0].Samples);
+        Assert.IsTrue(Array.TrueForAll(image.Channels[0].Samples, v => v == 128), "no coefficients: mid-grey");
     }
 
     /// <summary>

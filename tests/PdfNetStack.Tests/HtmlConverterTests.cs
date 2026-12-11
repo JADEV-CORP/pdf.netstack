@@ -371,6 +371,31 @@ public sealed class HtmlConverterTests
     }
 
     [TestMethod]
+    public void AnInvalidPageSizeIsDropped()
+    {
+        // CSS drops a declaration its grammar rejects, so the size before it applies. Lengths
+        // picked out of a broken value used to make pages a few pixels wide.
+        foreach (string broken in new[] { "Ading: 4px", "A4 8px", "4px 8px 20mm", "100mm landscape", "auto A4", "A5 A4", "-4px", "0" })
+        {
+            PdfDocument doc = Convert($"<style>@page {{ size: A5 }} @page {{ size: {broken} }}</style><p>x</p>");
+            Assert.AreEqual(419.53, doc.Pages[0].Width, 0.01, broken);
+            Assert.AreEqual(595.28, doc.Pages[0].Height, 0.01, broken);
+        }
+
+        // Every form the grammar allows still applies.
+        foreach ((string size, double width, double height) in new[]
+        {
+            ("A5 landscape", 595.28, 419.53), ("landscape A5", 595.28, 419.53), ("landscape", 841.89, 595.28),
+            ("100mm", 283.46, 283.46), ("100mm 50mm", 283.46, 141.73), ("auto", 595.28, 841.89),
+        })
+        {
+            PdfDocument doc = Convert($"<style>@page {{ size: A5 }} @page {{ size: {size} }}</style><p>x</p>");
+            Assert.AreEqual(width, doc.Pages[0].Width, 0.01, size);
+            Assert.AreEqual(height, doc.Pages[0].Height, 0.01, size);
+        }
+    }
+
+    [TestMethod]
     public void ForcedBreaksLeaveNoEmptyPages()
     {
         // A break before the first content or after the last adds no page, inside bordered boxes too.

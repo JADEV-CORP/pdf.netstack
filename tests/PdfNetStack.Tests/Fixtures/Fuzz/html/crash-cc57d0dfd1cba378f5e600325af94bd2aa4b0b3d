@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notes on web fonts and print</title>
+<link rel="stylesheet" hre,="style.css">
+</head>
+<body>
+<h1>Notes on web fonts and print
+the heading uses a particular familvery rule that declares a font face.</li>
+<li>It loads the first source that it can read, and skips the ones it cannot.</li>
+<li>It rebuilds the font tables, checks them, and embeds only the glyphs that the page uses.</li>
+>Because fonts come from pages that anyone cert inwa, the reader treats every number in the file
+as a claim><style>
+body�� { font-family: Helvetica; margin: 20mm }��1 { color: #1E3A8A }
+table { border-collapse: collapse } td { border: 1px solid #999; padding: 4px }
+.row { display: flex; gap: 8px } .row div { flex: 1; background: #EFF6FF }
+@page { size: Adir="rtl">مرحبا</p><ul><li>One</li><li>Two</li></ul>
+<table><tr><td>Item<order: 1px solid #999; padding: 4px }
+.row { �isplay: flex; gap: 8px } .row div { flex: 1; background: #EF6FF }
+@page { si4; @bottom-center { content: counter(page) } }
+$</style></head><body>
+<h1>Invoice</h1><p dir="rtl">مرحبا</p><ul><li>One</li><li>Two</li></ul>
+<table><tr><td>Item<order: 1px solid #999; padding: 4px }
+.row { �isplay: flex; gap: 8px } .row div { flex: 1; background: #EF6FF }
+@page { size: A4; @bottom-center { content: counter(page) } }
+</style></head><body>
+<h1>Invoice</h{ border: 1px solid #999; padding: 4px }
+.row { display: flex; gap: 8px } .row div { flex: 1; background: #EFF6FF }
+@page { size: A4; @bottom-center { content: counter(page) } }
+$</style></head><body>
+<h1>Invoice</h1><p dir="rtl">مرحبا</p><ul><li>One</li><li>Two</li></ul>
+<table><tr><td>Item<order: 1px solid #999; padding: 4px }
+.row { �isplay: flex; gap: 8px } .row div { flex: 1; background: #EF6FF }
+@page { size: A4; @bottom-center { content: counter(page) } }
+</style></head><body>
+<h1>In the Open reading it, and
+remember that the information here is only an example of English text with some markup.</p>
+<footes><a href="https://example.com/index.html">Home</a> | <a href="https://example.com/about.html">About</a></footer>
+</body>
+</html>
