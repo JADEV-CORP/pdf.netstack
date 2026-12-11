@@ -125,6 +125,55 @@ public sealed class OpenTypeFontTests
     }
 
     [TestMethod]
+    public void ADamagedPositioningSubtableIsSkippedAndTheNextOneStillKerns()
+    {
+        // The glyph pair subtable's coverage points past the end of the font, so every read of it
+        // throws. The class pair subtable after it in the same lookup is intact.
+        byte[] clean = Fixture("Test-Regular.ttf");
+        byte[] data = (byte[])clean.Clone();
+        int pairs = FirstGposSubtable(data);
+        Assert.AreEqual(1, (data[pairs] << 8) | data[pairs + 1], "the first subtable is the glyph pair one");
+        data[pairs + 2] = 0xFF;
+        data[pairs + 3] = 0xFF;
+        PdfOpenTypeFont f = PdfOpenTypeFont.Load(data);
+
+        Assert.AreEqual(600.1 + 600.1, f.MeasureString("AV", 1000), 1e-9);
+        Assert.AreEqual((1126 - 123) / 2.048 + 500, f.MeasureString("To", 1000), 0.005);
+
+        // The shaper tries the damaged subtable at every glyph: a throw each time would allocate
+        // tens of megabytes more than the same text in the intact font.
+        string text = string.Concat(Enumerable.Repeat("To", 20_000));
+        Assert.IsLessThan(Allocated(PdfOpenTypeFont.Load(clean)) + (1L << 20), Allocated(f));
+
+        long Allocated(PdfOpenTypeFont font)
+        {
+            _ = font.MeasureString("To", 1000);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            _ = font.MeasureString(text, 1000);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
+    /// <summary>Where the first subtable of the font's first GPOS lookup starts, from the start of the file.</summary>
+    private static int FirstGposSubtable(byte[] d)
+    {
+        int U16(int at) => (d[at] << 8) | d[at + 1];
+        int tables = U16(4);
+        for (int t = 0; t < tables; t++)
+        {
+            int record = 12 + (16 * t);
+            if (Encoding.ASCII.GetString(d, record, 4) != "GPOS") continue;
+            int gpos = (d[record + 8] << 24) | (d[record + 9] << 16) | (d[record + 10] << 8) | d[record + 11];
+            int lookups = gpos + U16(gpos + 8);
+            int lookup = lookups + U16(lookups + 2);
+            Assert.AreEqual(2, U16(lookup), "the first lookup is pair adjustment");
+            return lookup + U16(lookup + 6);
+        }
+
+        throw new AssertFailedException("The fixture has no GPOS table.");
+    }
+
+    [TestMethod]
     public void SupplementaryCharactersUseTheFullCmap()
     {
         PdfOpenTypeFont f = Load("Test-Regular.ttf");
