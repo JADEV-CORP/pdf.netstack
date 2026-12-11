@@ -83,6 +83,16 @@ public sealed class HostingTests
     }
 
     [TestMethod]
+    public void RejectsLimitsUnderTheOptimizer()
+    {
+        // The top-level Limits replace the optimizer's, so a value set here would be dropped.
+        IConfiguration nested = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Optimizer:Limits:MaxInputBytes"] = "1000" }).Build();
+        var e = Assert.ThrowsExactly<InvalidOperationException>(() => PdfNetStackConfiguration.Bind(nested, new PdfNetStackOptions()));
+        StringAssert.Contains(e.Message, "Optimizer:Limits");
+        StringAssert.Contains(e.Message, "PdfNetStack:Limits");
+    }
+
+    [TestMethod]
     public void BindsEveryOption()
     {
         // A property added to the options without a configuration key fails here.
