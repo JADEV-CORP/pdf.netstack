@@ -89,7 +89,8 @@ From 1.3, merging, splitting, extracting and importing keep tagged PDFs tagged. 
 elements of the copied pages come along with their marked content and object references, the
 role map, class map and ID tree are merged, and names and IDs that clash are renamed. `/MarkInfo`
 is kept, and `/Lang` goes on the document, or on the copied top elements when the sources differ.
-Before 1.3 the result was untagged.
+Before 1.3 the result was untagged. To tag new content and save as PDF/UA, see
+[Accessibility](/guides/accessibility/).
 
 To merge files or uploads while holding one input at a time, to write each page of a split to a
 stream of your own, or to report progress and cancel, see
