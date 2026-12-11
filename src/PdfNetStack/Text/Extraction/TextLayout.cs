@@ -629,6 +629,11 @@ internal static class TextLayout
         for (int i = 0; i < n; i++) types[i] = visual[i].Kind;
 
         int paragraph = ParagraphLevel(visual, n, types);
+
+        // Searches from each letter would read the same run of digits or neutrals again for every
+        // letter in it, quadratic in the line.
+        int[] strongBefore = [], strongAfter = [];
+        if (Array.IndexOf(types, Kind.Number) >= 0) NearestStrong(types, out strongBefore, out strongAfter);
         int[] levels = new int[n];
         for (int i = 0; i < n; i++)
         {
@@ -637,7 +642,7 @@ internal static class TextLayout
                 Kind.Right => 1,
                 Kind.Left => paragraph == 1 ? 2 : 0,
                 Kind.Number when paragraph == 1 => 2,
-                Kind.Number => Strong(types, i, -1) == Kind.Right && Strong(types, i, 1) == Kind.Right ? 2 : 0,
+                Kind.Number => strongBefore[i] >= 0 && types[strongBefore[i]] == Kind.Right && strongAfter[i] >= 0 && types[strongAfter[i]] == Kind.Right ? 2 : 0,
                 _ => -1,
             };
         }
@@ -647,14 +652,31 @@ internal static class TextLayout
         if (paragraph == 1 && Array.IndexOf(types, Kind.Number) >= 0)
         {
             influence = (int[])levels.Clone();
-            ResolveNumbers(visual, types, levels, influence);
+            ResolveNumbers(visual, types, levels, influence, strongBefore, strongAfter);
+        }
+
+        // A neutral takes the level of the letters around it when both sides agree, else the
+        // paragraph's. Its sides are the nearest letters that had a level before any neutral was
+        // given one: a run of neutrals all land the same, whatever the order they are given in.
+        int[] levelBefore = new int[n], levelAfter = new int[n];
+        int seen = paragraph;
+        for (int i = 0; i < n; i++)
+        {
+            levelBefore[i] = seen;
+            if (influence[i] >= 0) seen = influence[i];
+        }
+
+        seen = paragraph;
+        for (int i = n - 1; i >= 0; i--)
+        {
+            levelAfter[i] = seen;
+            if (influence[i] >= 0) seen = influence[i];
         }
 
         for (int i = 0; i < n; i++)
         {
             if (levels[i] >= 0) continue;
-            int before = Neighbor(influence, i, -1, paragraph), after = Neighbor(influence, i, 1, paragraph);
-            levels[i] = before == after ? before : paragraph;
+            levels[i] = levelBefore[i] == levelAfter[i] ? levelBefore[i] : paragraph;
         }
 
         int max = levels.Max();
@@ -728,25 +750,37 @@ internal static class TextLayout
     /// right to left (N1): after Arabic, "2026-114" is two numbers parted by a hyphen, while
     /// "29/10/2026" and "1,250.00" stay whole.
     /// </summary>
-    private static void ResolveNumbers(Item[] visual, Kind[] types, int[] levels, int[] influence)
+    private static void ResolveNumbers(Item[] visual, Kind[] types, int[] levels, int[] influence, int[] strongBefore, int[] strongAfter)
     {
         int n = types.Length;
         var arabic = new bool[n];
         for (int i = 0; i < n; i++)
         {
             if (types[i] != Kind.Number) continue;
-            int left = StrongIndex(types, i, -1), right = StrongIndex(types, i, 1);
+            int left = strongBefore[i], right = strongAfter[i];
             bool afterLeft = left >= 0 && types[left] == Kind.Left;
             arabic[i] = Deciding(visual[i].Letter.Text) == BidiClass.AN
                 || (!afterLeft && right >= 0 && Deciding(visual[right].Letter.Text) == BidiClass.AL);
             influence[i] = afterLeft ? 2 : 1;
         }
 
+        // The runs of terminators, found once: measuring the run around each of them is quadratic.
+        var terminator = new bool[n];
+        var runStart = new int[n];
+        var runEnd = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            terminator[i] = types[i] == Kind.Neutral && Deciding(visual[i].Letter.Text) == BidiClass.ET;
+            runStart[i] = terminator[i] && i > 0 && terminator[i - 1] ? runStart[i - 1] : i;
+        }
+
+        for (int i = n - 1; i >= 0; i--) runEnd[i] = terminator[i] && i + 1 < n && terminator[i + 1] ? runEnd[i + 1] : i;
+
         for (int i = 0; i < n; i++)
         {
             if (types[i] != Kind.Neutral) continue;
             bool numberBefore = i > 0 && types[i - 1] == Kind.Number, numberAfter = i + 1 < n && types[i + 1] == Kind.Number;
-            if (!numberBefore && !numberAfter && !IsTerminator(i)) continue;
+            if (!numberBefore && !numberAfter && !terminator[i]) continue;
             int number = -1;
             switch (Deciding(visual[i].Letter.Text))
             {
@@ -756,9 +790,7 @@ internal static class TextLayout
                     break;
                 case BidiClass.ET:
                     // A run of terminators touching a European number on either side.
-                    int start = i, end = i;
-                    while (start > 0 && IsTerminator(start - 1)) start--;
-                    while (end + 1 < n && IsTerminator(end + 1)) end++;
+                    int start = runStart[i], end = runEnd[i];
                     if (start > 0 && types[start - 1] == Kind.Number && !arabic[start - 1]) number = start - 1;
                     else if (end + 1 < n && types[end + 1] == Kind.Number && !arabic[end + 1]) number = end + 1;
                     break;
@@ -768,18 +800,30 @@ internal static class TextLayout
             levels[i] = levels[number];
             influence[i] = influence[number];
         }
-
-        bool IsTerminator(int i) => types[i] == Kind.Neutral && Deciding(visual[i].Letter.Text) == BidiClass.ET;
     }
 
-    private static int StrongIndex(Kind[] types, int at, int step)
+    /// <summary>
+    /// For each letter, the nearest left to right or right to left letter before it and after it,
+    /// or -1: two passes over the line.
+    /// </summary>
+    private static void NearestStrong(Kind[] types, out int[] before, out int[] after)
     {
-        for (int i = at + step; i >= 0 && i < types.Length; i += step)
+        int n = types.Length;
+        before = new int[n];
+        after = new int[n];
+        int last = -1;
+        for (int i = 0; i < n; i++)
         {
-            if (types[i] is Kind.Left or Kind.Right) return i;
+            before[i] = last;
+            if (types[i] is Kind.Left or Kind.Right) last = i;
         }
 
-        return -1;
+        last = -1;
+        for (int i = n - 1; i >= 0; i--)
+        {
+            after[i] = last;
+            if (types[i] is Kind.Left or Kind.Right) last = i;
+        }
     }
 
     /// <summary>The bidi class that decides a letter's text: its first strong character or digit, else its first character's.</summary>
@@ -795,26 +839,6 @@ internal static class TextLayout
         }
 
         return first;
-    }
-
-    private static Kind Strong(Kind[] types, int at, int step)
-    {
-        for (int i = at + step; i >= 0 && i < types.Length; i += step)
-        {
-            if (types[i] is Kind.Left or Kind.Right) return types[i];
-        }
-
-        return Kind.Neutral;
-    }
-
-    private static int Neighbor(int[] levels, int at, int step, int paragraph)
-    {
-        for (int i = at + step; i >= 0 && i < levels.Length; i += step)
-        {
-            if (levels[i] >= 0) return levels[i];
-        }
-
-        return paragraph;
     }
 
     /// <summary>The direction of a letter's text: its first strong character, else a digit, else neutral.</summary>
