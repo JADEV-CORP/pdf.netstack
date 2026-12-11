@@ -43,14 +43,14 @@ The same managed code runs on Windows, Linux and macOS. CI runs the test suite o
 
 | Package | What it is | On NuGet |
 |---|---|---|
-| `PdfNetStack` | The library | 1.2.0 |
-| `PdfNetStack.Tool` | The `pdfnetstack` command line tool | 1.2.0 |
-| `PdfNetStack.Html` | HTML and CSS to PDF | 1.2.0 |
-| `PdfNetStack.Hyphenation` | Hyphenation patterns for paragraphs and `hyphens: auto` | 1.2.0 |
-| `PdfNetStack.Ocr` | OCR add-on for scanned PDFs | 1.2.0 |
-| `PdfNetStack.Ocr.Tesseract` | OCR through a `tesseract` you installed | 1.2.0 |
+| `PdfNetStack` | The library | 1.3.0 |
+| `PdfNetStack.Tool` | The `pdfnetstack` command line tool | 1.3.0 |
+| `PdfNetStack.Html` | HTML and CSS to PDF | 1.3.0 |
+| `PdfNetStack.Hyphenation` | Hyphenation patterns for paragraphs and `hyphens: auto` | 1.3.0 |
+| `PdfNetStack.Ocr` | OCR add-on for scanned PDFs | 1.3.0 |
+| `PdfNetStack.Ocr.Tesseract` | OCR through a `tesseract` you installed | 1.3.0 |
 | `PdfNetStack.Ocr.Models` | The OCR models, versioned on their own | 1.0.0 |
-| `PdfNetStack.Ocr.Tool` | The `pdfnetstack-ocr` command line tool, models included | 1.2.0 |
+| `PdfNetStack.Ocr.Tool` | The `pdfnetstack-ocr` command line tool, models included | 1.3.0 |
 
 ```bash
 dotnet add package PdfNetStack            # library

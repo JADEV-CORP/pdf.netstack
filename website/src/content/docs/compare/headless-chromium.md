@@ -49,7 +49,7 @@ Read each license yourself before you decide. This page is not legal advice.
 
 ## Features
 
-| | PdfNetStack.Html 1.2.0 | Puppeteer Sharp 26.1.0 | Playwright for .NET 1.65.2 |
+| | PdfNetStack.Html 1.3.0 | Puppeteer Sharp 26.1.0 | Playwright for .NET 1.65.2 |
 |---|---|---|---|
 | License | MIT | MIT | MIT |
 | What runs | Managed .NET code in your process | A downloaded browser; PDF output needs Chrome headless | A bundled Node.js runtime and downloaded browsers |

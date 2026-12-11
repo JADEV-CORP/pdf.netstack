@@ -34,7 +34,8 @@ edits, merges, splits and encrypts documents (1.0). Version 1.1 adds text extrac
 reading order with column detection, words and letters with bounds, fonts and sizes), image
 extraction with decoding to pixels, OCR for scans, and the creation features: a canvas, embedded
 fonts, forms, signatures, PDF/A and HTML to PDF. Version 1.2 adds hyphenation and a Tesseract OCR
-engine. All three versions are on NuGet.
+engine. Version 1.3 adds resource limits for a whole document, for files from untrusted sources.
+All four versions are on NuGet.
 
 ## Security advisory
 

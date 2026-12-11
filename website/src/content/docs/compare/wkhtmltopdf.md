@@ -59,7 +59,7 @@ Read each license yourself before you decide. This page is not legal advice.
 | Tagged PDF | Yes, on by default | Not listed |
 | Untrusted HTML | No network without a loader, files only under the base folder, bounded parsing and layout | Status page advises against it |
 | HTML to images | No | Yes, wkhtmltoimage |
-| Latest release | 1.2.0, November 2026 | 0.12.6, June 2020 |
+| Latest release | 1.3.0, December 2026 | 0.12.6, June 2020 |
 | Maintained | Yes | Repository archived on 2023-01-02 |
 
 Sources for the wkhtmltopdf column: [website](https://wkhtmltopdf.org/),

@@ -33,7 +33,8 @@ proves every output equivalent to its source before returning it
 merges, splits and encrypts documents. Version 1.1 adds a drawing canvas, embedded OpenType fonts
 with Arabic and right to left shaping, forms, PAdES B-B to B-LTA signatures, PDF/A output, text and
 image extraction, HTML and CSS to PDF, OCR and opt-in lossy image options. Version 1.2 adds
-hyphenation and a Tesseract OCR engine. All three versions are on NuGet.
+hyphenation and a Tesseract OCR engine. Version 1.3 adds resource limits for a whole document,
+for files from untrusted sources. All four versions are on NuGet.
 
 ## Licensing in plain words
 
