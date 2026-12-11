@@ -2,8 +2,8 @@
 # runtime, so the executable links against the same glibc it runs with. Build it on (or emulated
 # as) the architecture you deploy. The .NET SDK tarball is checked against the SHA-512 that the
 # .NET download page lists for it; pass both as build arguments.
-# Pinned by digest (the 2023 tag on 26/11/2026); move it on purpose when Amazon Linux updates.
-FROM public.ecr.aws/amazonlinux/amazonlinux:2023@sha256:5c38fd85b00ce8c094315d9b71f671f880052314a22bd25f1a027821bf61d9d7
+# Pinned by digest (the 2023 tag on 11/12/2026); move it on purpose when Amazon Linux updates.
+FROM public.ecr.aws/amazonlinux/amazonlinux:2023@sha256:1c4790c50f55b2e7b1640de5c0f064f76065d52f81182763b54f968853fc34a3
 
 ARG DOTNET_SDK_VERSION
 ARG DOTNET_SDK_SHA512
