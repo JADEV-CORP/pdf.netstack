@@ -477,8 +477,11 @@ internal static class FontSubsetter
             if (!a.GlyphToCid.AsSpan().SequenceEqual(b.GlyphToCid)) return "has a different charset";
             if (!a.IsCidKeyed)
             {
-                if (!a.Names()!.SequenceEqual(b.Names()!)) return "has a different charset";
-                if (!a.BuiltInEncoding()!.SequenceEqual(b.BuiltInEncoding()!)) return "has a different encoding";
+                // Enumerable on purpose: an array binds to the span overload, whose netstandard2.0
+                // build (System.Memory) calls Equals on each element and throws on the null
+                // entries of an encoding's unused codes. .NET Framework runs that build.
+                if (!Enumerable.SequenceEqual(a.Names()!, b.Names()!, StringComparer.Ordinal)) return "has a different charset";
+                if (!Enumerable.SequenceEqual(a.BuiltInEncoding()!, b.BuiltInEncoding()!, StringComparer.Ordinal)) return "has a different encoding";
             }
 
             if (a.FontDictCount != b.FontDictCount || !a.FontDictOfGlyph().AsSpan().SequenceEqual(b.FontDictOfGlyph())) return "has different font dictionaries";
