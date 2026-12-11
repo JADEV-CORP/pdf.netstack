@@ -77,6 +77,7 @@ export default defineConfig({
             'guides/pdf-a',
             'guides/encryption',
             'guides/extract-text',
+            'guides/text-for-rag',
             'guides/extract-images',
             'guides/ocr',
             {
