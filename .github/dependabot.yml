@@ -9,6 +9,12 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Test-only packages kept on the 10.0 line: 11 does not support net8.0, a test target.
+      - dependency-name: System.Security.Cryptography.Xml
+        update-types: [version-update:semver-major]
+      - dependency-name: System.Text.Json
+        update-types: [version-update:semver-major]
 
   # The documentation site in website/. Build time tools only; nothing of them ships in a package.
   - package-ecosystem: npm
