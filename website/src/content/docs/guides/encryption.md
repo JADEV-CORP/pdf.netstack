@@ -106,8 +106,11 @@ more with every string and stream encrypted.
   imported into another document only when its permissions allow copying.
 - Only the standard password security handler is supported. A file protected by another handler,
   such as certificate based security, raises `NotSupportedException` when opened.
-- The [optimizer](/guides/compress-pdf/) returns encrypted files unchanged. Open the document with
-  its owner password and save it to get an optimized, still encrypted file.
+- Up to 1.3 the [optimizer](/guides/compress-pdf/) returns encrypted files unchanged: open the
+  document with its owner password and save it to get an optimized, still encrypted file. From 1.4
+  it rewrites encrypted files that open with the empty user password or the password in
+  `PdfOptimizerOptions.Password`, and encrypts them again exactly as they were, see
+  [Encrypted files](/guides/compress-pdf/#encrypted-files).
 
 ## Related
 
