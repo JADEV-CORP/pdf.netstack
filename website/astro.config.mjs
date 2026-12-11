@@ -76,6 +76,7 @@ export default defineConfig({
             'guides/annotations',
             'guides/signatures',
             'guides/pdf-a',
+            'guides/accessibility',
             'guides/encryption',
             'guides/extract-text',
             'guides/text-for-rag',

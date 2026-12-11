@@ -209,6 +209,7 @@ tool, among them a Factur-X invoice signed to PAdES B-LTA.
 ## Related
 
 - [Signatures](/guides/signatures/): sign the archived file last, up to PAdES B-LTA
+- [Accessibility](/guides/accessibility/): tagged PDF and PDF/UA-1, alone or with PDF/A
 - [Fonts and text](/guides/fonts-and-text/): embedded fonts
 - [Low level objects](/guides/low-level-objects/)
 - API: [PdfSaveOptions](/api/pdfnetstack/pdfsaveoptions/), [PdfConformance](/api/pdfnetstack/pdfconformance/), [PdfAttachmentCollection](/api/pdfnetstack/pdfattachmentcollection/), [PdfAttachment](/api/pdfnetstack/pdfattachment/), [PdfInvoice](/api/pdfnetstack/pdfinvoice/), [PdfInvoiceOptions](/api/pdfnetstack/pdfinvoiceoptions/), [PdfInvoiceData](/api/pdfnetstack/pdfinvoicedata/)
