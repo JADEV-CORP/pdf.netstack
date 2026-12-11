@@ -113,7 +113,8 @@ public sealed class HtmlLimitsTests
         // A tall box counts the same, and named page runs share the one limit.
         Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertToPdf("<p style=\"margin-top: 1e300px\">x</p>", new HtmlConverterOptions { UseSystemFonts = false, MaxPages = 100 }));
         string named = "<style>.w { page: wide } @page wide { size: A4 landscape }</style>" + string.Concat(Enumerable.Range(0, 6).Select(i => $"<p class=w>{i}</p><p style=\"break-before: page\">{i}</p>"));
-        Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertToPdf(named, new HtmlConverterOptions { UseSystemFonts = false, MaxPages = 5 }));
+        var namedError = Assert.ThrowsExactly<HtmlConversionException>(() => HtmlConverter.ConvertToPdf(named, new HtmlConverterOptions { UseSystemFonts = false, MaxPages = 5 }));
+        StringAssert.Contains(namedError.Message, "more than 5 pages");
 
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new HtmlConverterOptions { MaxPages = 0 });
     }
