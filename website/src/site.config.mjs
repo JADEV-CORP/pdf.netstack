@@ -28,16 +28,16 @@ export const PERSON_ID = 'https://www.jadev-corp.com/jamal#person';
  */
 export const RELEASE = {
   /** Feature versions available from NuGet. */
-  published: ['1.0', '1.1', '1.2'],
+  published: ['1.0', '1.1', '1.2', '1.3'],
   /** Package versions on NuGet, by package id. Packages missing here are not on NuGet. */
   packages: {
-    PdfNetStack: '1.2.0',
-    'PdfNetStack.Html': '1.2.0',
-    'PdfNetStack.Hyphenation': '1.2.0',
-    'PdfNetStack.Ocr': '1.2.0',
+    PdfNetStack: '1.3.0',
+    'PdfNetStack.Html': '1.3.0',
+    'PdfNetStack.Hyphenation': '1.3.0',
+    'PdfNetStack.Ocr': '1.3.0',
     'PdfNetStack.Ocr.Models': '1.0.0',
-    'PdfNetStack.Ocr.Tesseract': '1.2.0',
-    'PdfNetStack.Ocr.Tool': '1.2.0',
-    'PdfNetStack.Tool': '1.2.0',
+    'PdfNetStack.Ocr.Tesseract': '1.3.0',
+    'PdfNetStack.Ocr.Tool': '1.3.0',
+    'PdfNetStack.Tool': '1.3.0',
   },
 };

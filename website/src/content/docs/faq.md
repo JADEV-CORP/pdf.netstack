@@ -37,7 +37,7 @@ faq:
   - q: Can I run it on files from untrusted sources?
     a: Yes, with limits set for them. The optimizer returns encrypted, signed, incrementally updated and damaged files unchanged and proves every rewrite equivalent to its source. From 1.3, open and optimize files from users with PdfLimits.Untrusted, which bounds the input size, the bytes and image pixels decoded in total, the content operators, the text per page and the time per call; pass the request's cancellation token; and read PdfDocument.Diagnostics for what a limit left out. Run the work in a process or container with a memory limit as well. The HTML converter fetches nothing from the network unless you give it a resource loader.
   - q: Which version should I use today?
-    a: Version 1.2.0, on NuGet. It has the optimizer, editing, drawing, fonts, forms, signatures, PDF/A, extraction, HTML to PDF, OCR and the command line tools. Pages and features marked 1.3 belong to the next release; until it is on NuGet, build them from the repository.
+    a: Version 1.3.0, on NuGet. It has the optimizer, editing, drawing, fonts, forms, signatures, PDF/A, extraction, HTML to PDF, OCR, resource limits for untrusted files and the command line tools. Pages and features marked 1.4 belong to the next release; until it is on NuGet, build them from the repository.
   - q: Is PdfNetStack related to the PDFNet SDK?
     a: No. PDFNet is a commercial SDK from Apryse. PdfNetStack is an independent open source project by JADEV with no connection to it.
   - q: Who builds PdfNetStack, and how?
