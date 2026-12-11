@@ -112,4 +112,34 @@ public sealed class ShapingTests
         CollectionAssert.AreEqual(new[] { 24 }, font.Shape("لا").Select(g => g.Glyph).ToArray());
         CollectionAssert.AreEqual(new[] { 15, 14, 12 }, font.Shape("ببب").Select(g => g.Glyph).ToArray());
     }
+
+    [TestMethod]
+    public void DamagedSubtablesAreNotReadAgainForEveryGlyph()
+    {
+        // Every read of a damaged subtable throws, and a throw allocates far more than the glyph it
+        // was tried at. The subtables of this copy are overwritten, so each one is damaged.
+        string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Fonts", "Test-Arabic.ttf");
+        byte[] data = File.ReadAllBytes(path);
+        int tables = (data[4] << 8) | data[5];
+        for (int t = 0; t < tables; t++)
+        {
+            int record = 12 + (16 * t);
+            if (Encoding.ASCII.GetString(data, record, 4) != "GSUB") continue;
+            int offset = (data[record + 8] << 24) | (data[record + 9] << 16) | (data[record + 10] << 8) | data[record + 11];
+            int length = (data[record + 12] << 24) | (data[record + 13] << 16) | (data[record + 14] << 8) | data[record + 15];
+            // The fixture's GSUB keeps its subtables from byte 298 on, after the lists that name them.
+            const int firstSubtable = 298;
+            Array.Fill(data, (byte)0xFF, offset + firstSubtable, length - firstSubtable);
+        }
+
+        PdfOpenTypeFont font = PdfOpenTypeFont.Load(data);
+        string word = new('ب', 5_000);
+        _ = font.Shape("ب");
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        _ = font.Shape(word);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // The glyphs themselves take well under a megabyte; a throw per glyph and lookup takes tens.
+        Assert.IsLessThan(8L << 20, allocated);
+    }
 }
