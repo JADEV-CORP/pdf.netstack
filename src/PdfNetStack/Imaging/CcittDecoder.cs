@@ -270,7 +270,14 @@ internal static class CcittDecoder
     internal const int Pass = 10;
     internal const int Horizontal = 11;
 
-    /// <summary>The 2D mode codes (ITU-T T.4, Table 4): vertical offsets -3 to 3, pass, horizontal.</summary>
+    // Not a mode code. It must not be -1, which is VL1: a row reader would take it as a vertical
+    // change and, reading no bits, add changes up to the right edge before it gave up.
+    internal const int NoMode = 12;
+
+    /// <summary>
+    /// The 2D mode codes (ITU-T T.4, Table 4): vertical offsets -3 to 3, pass, horizontal, or
+    /// <see cref="NoMode"/>, reading nothing, for any other code.
+    /// </summary>
     internal static int ReadMode(ref BitReader bits)
     {
         int peek = bits.Peek(7);
@@ -285,7 +292,7 @@ internal static class CcittDecoder
         if (peek == 0b0000010) return Consume(ref bits, 7, -3);
 
         // EOL or EOFB, or an extension (uncompressed mode), which is not supported: the row ends here.
-        return Invalid;
+        return NoMode;
     }
 
     private static int Consume(ref BitReader bits, int length, int mode)
