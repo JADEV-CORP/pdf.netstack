@@ -5,7 +5,7 @@ sidebar:
   label: Safety model
 faq:
   - q: Can PdfNetStack run on PDFs from untrusted sources?
-    a: Yes, with limits set for them. The optimizer returns encrypted, signed, incrementally updated and damaged files unchanged and proves every rewrite equivalent to its source. From 1.3, PdfLimits.Untrusted bounds what a whole document may cost (input size, decoded bytes, image pixels, content operators, text per page and time per call), next to the per object caps on nesting, each decoded stream and each image. Run the work in a process or container with a memory limit as well.
+    a: Yes, with limits set for them. The optimizer returns signed, incrementally updated and damaged files unchanged, and encrypted ones up to 1.3, and proves every rewrite equivalent to its source. From 1.3, PdfLimits.Untrusted bounds what a whole document may cost (input size, decoded bytes, image pixels, content operators, text per page and time per call), next to the per object caps on nesting, each decoded stream and each image. Run the work in a process or container with a memory limit as well.
   - q: Will the optimizer ever break a signed PDF?
     a: No. Any file with a signature byte range, a signature dictionary or a document security store is returned byte for byte. A form whose only signature is Adobe Reader usage rights is returned too, unless you set RemoveUsageRights (1.3), which rewrites it without them.
 ---
@@ -15,8 +15,10 @@ input, or your input unchanged. This page lists the rules behind that promise.
 
 ## Short answer
 
-Before rewriting, the optimizer checks the file. Encrypted, signed, incrementally updated, damaged
-and oversized files are returned unchanged with the disposition `UnsupportedRetained` and a reason.
+Before rewriting, the optimizer checks the file. Signed, incrementally updated, damaged and
+oversized files are returned unchanged with the disposition `UnsupportedRetained` and a reason, and
+so are encrypted files it cannot open or encrypt again exactly as they were. Up to 1.3 every
+encrypted file was returned unchanged.
 After rewriting, it parses its own output and compares it to the source; any difference returns the
 input with `OriginalRetained`. Parsers and decoders cap nesting, each decoded stream and each
 image, and from 1.3 `PdfLimits` caps what a whole document may cost; a run that reaches one of
@@ -29,7 +31,8 @@ those returns the input with `LimitExceeded`. See
 |---|---|---|
 | Not a readable PDF | `Not a readable PDF: ...` | Not possible |
 | Larger than `MaxInputBytes` (1 GiB) | `Input exceeds the configured size limit.` | Raise `MaxInputBytes` |
-| Encrypted | `Encrypted PDF.` | Open it with the owner password and save it, see [Encryption](/guides/encryption/) |
+| Encrypted, up to 1.3 | `Encrypted PDF.` | Open it with the owner password and save it, see [Encryption](/guides/encryption/) |
+| Encrypted, from 1.4, when it needs a password not given, uses a security handler other than the standard one or crypt filters the rewrite cannot keep, or claims PDF/A | `Encrypted PDF that needs a password to open. ...` and similar | Pass the user or owner password in `Password`. A file with the standard handler can also be opened with its owner password and saved. See [Encrypted files](/guides/compress-pdf/#encrypted-files) |
 | Digitally signed, or with usage rights: any `/ByteRange`, signature dictionary, `/Perms` or `/DSS` | `Digitally signed PDF.` or `Digitally signed or usage-rights enabled PDF.` | Never: a rewrite would invalidate the signatures. A form whose only signature is usage rights (`/UR3`): `RemoveUsageRights` (1.3) rewrites it without them |
 | Incrementally updated (more than one revision) | `PDF has N revisions (incremental updates). ...` | `AllowIncrementalUpdates`: the visible document is unchanged, earlier revisions are discarded |
 | Damaged: cross-reference reconstruction, repaired stream lengths, unreadable objects, or references whose generation numbers disagree with the cross-reference data | `PDF is damaged and needed repair. ...` and similar | `AllowRepairedFiles`: the output is a clean file, but another reader may have repaired the input differently |
