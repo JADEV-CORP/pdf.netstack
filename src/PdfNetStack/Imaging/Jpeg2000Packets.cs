@@ -317,6 +317,23 @@ internal sealed class Jpeg2000TileComponent
 }
 
 /// <summary>
+/// The precincts and code-blocks one image may build, counted before they are allocated. The
+/// headers alone set their number, whatever the data holds, and every tile builds its own, so
+/// the count runs over the whole image: a count per tile would grow with the tiles.
+/// </summary>
+internal sealed class Jpeg2000Structures(long limit)
+{
+    private long _left = limit;
+
+    /// <exception cref="Jpeg2000FormatException">The image would build more than the limit allows.</exception>
+    public void Spend(long count, string what)
+    {
+        if (count < 0 || count > _left) throw new Jpeg2000FormatException("The image has too many " + what + ".");
+        _left -= count;
+    }
+}
+
+/// <summary>
 /// Tier-2 decoding of one tile (T.800 Annex B): the tile-component, resolution, subband, precinct
 /// and code-block structure, the progression orders and progression changes, and packet headers
 /// with their tag trees, read from the tile data or from PPM and PPT.
@@ -335,11 +352,11 @@ internal sealed class Jpeg2000Packets
     private int _headerPos;
     private long _work;
     private readonly long _workLimit;
-    private long _blocks;
-    private readonly long _blockLimit;
+    private readonly Jpeg2000Structures _structures;
 
     /// <param name="body">Holds the tile's data from <paramref name="bodyStart"/> to <paramref name="bodyEnd"/>.</param>
-    public Jpeg2000Packets(Jpeg2000TileComponent[] components, byte[] body, int bodyStart, int bodyEnd, byte[]? headers, int layers, bool sop, bool eph, long blockLimit)
+    /// <param name="structures">Pays for the code-blocks of each precinct before they are built.</param>
+    public Jpeg2000Packets(Jpeg2000TileComponent[] components, byte[] body, int bodyStart, int bodyEnd, byte[]? headers, int layers, bool sop, bool eph, Jpeg2000Structures structures)
     {
         Components = components;
         _body = body;
@@ -352,7 +369,7 @@ internal sealed class Jpeg2000Packets
 
         // Every packet costs a byte or more, so iterations beyond a multiple of the data are hostile.
         _workLimit = (64L * (bodyEnd - bodyStart + (headers?.Length ?? 0))) + 65536;
-        _blockLimit = blockLimit;
+        _structures = structures;
     }
 
     public Jpeg2000TileComponent[] Components { get; }
@@ -628,8 +645,7 @@ internal sealed class Jpeg2000Packets
             int cw = res.BlockWidth, ch = res.BlockHeight;
             long bx0 = x0 >> cw, by0 = y0 >> ch, bx1 = (x1 + (1L << cw) - 1) >> cw, by1 = (y1 + (1L << ch) - 1) >> ch;
             long across = bx1 - bx0, down = by1 - by0;
-            _blocks += across * down;
-            if (_blocks > _blockLimit) throw new Jpeg2000FormatException("The image has too many code-blocks.");
+            _structures.Spend(across * down, "code-blocks");
             var blocks = new Jpeg2000CodeBlock[across * down];
             for (long y = 0; y < down; y++)
             {

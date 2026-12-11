@@ -157,6 +157,12 @@ internal static class Jpeg2000Decoder
     // Samples per component a band of rows aims at: a tile this size or smaller is done at once.
     private const int BandSamples = 1 << 18;
 
+    // What a code-block takes with its share of its precinct's two tag trees: about 110 bytes.
+    private const int BlockBytes = 128;
+
+    // The precincts and code-blocks any image may build, however little the limit leaves.
+    private const int MinBlocks = 4096;
+
     /// <summary>Decodes a JP2 file or codestream into planes of samples.</summary>
     /// <param name="byteLimit">Ceiling for the decoder's buffers.</param>
     /// <param name="maxPixels">Ceiling for the image area.</param>
@@ -328,11 +334,14 @@ internal static class Jpeg2000Decoder
 
         var block = new Jpeg2000BlockDecoder();
         var buffers = new Jpeg2000Buffers();
-        long blockLimit = Math.Max(4096, byteLimit / 128);
+
+        // Precincts and code-blocks are paid out of what the limit leaves beside the sink and the
+        // rows of the nominal tile, once for the whole image, so together they stay within it.
+        var structures = new Jpeg2000Structures(Math.Max(MinBlocks, (workingLimit - nominal) / BlockBytes));
         for (int t = 0; t < stream.Tiles.Length; t++)
         {
             ct.ThrowIfCancellationRequested();
-            if (stream.Tiles[t] is Jpeg2000TileParts parts) DecodeTile(stream, t, parts, sink, block, buffers, blockLimit, workingLimit, bandRows, ct);
+            if (stream.Tiles[t] is Jpeg2000TileParts parts) DecodeTile(stream, t, parts, sink, block, buffers, structures, workingLimit, bandRows, ct);
         }
     }
 
@@ -344,7 +353,7 @@ internal static class Jpeg2000Decoder
     }
 
     private static void DecodeTile(
-        Jpeg2000Codestream stream, int t, Jpeg2000TileParts parts, ISink sink, Jpeg2000BlockDecoder block, Jpeg2000Buffers buffers, long blockLimit, long workingLimit, int bandRows, CancellationToken ct)
+        Jpeg2000Codestream stream, int t, Jpeg2000TileParts parts, ISink sink, Jpeg2000BlockDecoder block, Jpeg2000Buffers buffers, Jpeg2000Structures structures, long workingLimit, int bandRows, CancellationToken ct)
     {
         Jpeg2000Parameters main = stream.Main, tile = parts.Parameters;
         Jpeg2000Parameters general = tile.HasCod ? tile : main;
@@ -353,16 +362,13 @@ internal static class Jpeg2000Decoder
         int n = stream.Components.Length;
         var tcs = new Jpeg2000TileComponent[n];
         int maxResolutions = 0;
-        long precincts = 0;
         for (int c = 0; c < n; c++)
         {
             // Precedence (A.6): tile COC, tile COD, main COC, main COD; likewise for QCC and QCD.
             Jpeg2000Coding coding = tile.ComponentCoding[c] ?? tile.Coding ?? main.ComponentCoding[c] ?? main.Coding!;
             Jpeg2000Quantization quantization = tile.ComponentQuantization[c] ?? tile.Quantization ?? main.ComponentQuantization[c] ?? main.Quantization!;
             int roi = tile.RoiShift[c] ?? main.RoiShift[c] ?? 0;
-            tcs[c] = BuildComponent(stream.Components[c], coding, quantization, roi, (tx0, ty0, tx1, ty1));
-            foreach (Jpeg2000Resolution res in tcs[c].Resolutions) precincts += res.NextLayer.Length;
-            if (precincts > blockLimit) throw new Jpeg2000FormatException("A tile has too many precincts.");
+            tcs[c] = BuildComponent(stream.Components[c], coding, quantization, roi, (tx0, ty0, tx1, ty1), structures);
             maxResolutions = Math.Max(maxResolutions, coding.Levels + 1);
         }
 
@@ -403,7 +409,7 @@ internal static class Jpeg2000Decoder
 
         List<Jpeg2000Progression> progressions = tile.Progressions.Count > 0 ? tile.Progressions : main.Progressions;
         if (progressions.Count == 0) progressions = [new Jpeg2000Progression(0, 0, general.Layers, maxResolutions, n, general.Order)];
-        var packets = new Jpeg2000Packets(tcs, body, bodyStart, bodyEnd, headers, general.Layers, general.Sop, general.Eph, blockLimit)
+        var packets = new Jpeg2000Packets(tcs, body, bodyStart, bodyEnd, headers, general.Layers, general.Sop, general.Eph, structures)
         {
             ComponentDx = [.. stream.Components.Select(c => c.Dx)],
             ComponentDy = [.. stream.Components.Select(c => c.Dy)],
@@ -511,7 +517,9 @@ internal static class Jpeg2000Decoder
     }
 
     /// <summary>Tile-component, resolution, subband and precinct geometry (T.800 B.3 to B.6) and step sizes (E.1).</summary>
-    private static Jpeg2000TileComponent BuildComponent(Jpeg2000Component comp, Jpeg2000Coding coding, Jpeg2000Quantization quant, int roi, (int X0, int Y0, int X1, int Y1) tile)
+    /// <param name="structures">Pays for the precincts, counted as code-blocks, before their arrays are allocated.</param>
+    private static Jpeg2000TileComponent BuildComponent(
+        Jpeg2000Component comp, Jpeg2000Coding coding, Jpeg2000Quantization quant, int roi, (int X0, int Y0, int X1, int Y1) tile, Jpeg2000Structures structures)
     {
         int x0 = Ceil(tile.X0, comp.Dx), y0 = Ceil(tile.Y0, comp.Dy), x1 = Ceil(tile.X1, comp.Dx), y1 = Ceil(tile.Y1, comp.Dy);
         int levels = coding.Levels;
@@ -525,6 +533,9 @@ internal static class Jpeg2000Decoder
             int down = ry1 > ry0 ? CeilShift(ry1, ppy) - (ry0 >> ppy) : 0;
             long count = (long)across * down;
             if (count > 1 << 24) throw new Jpeg2000FormatException("A resolution has too many precincts.");
+
+            // Paid before the arrays below are allocated: the header alone sets their size.
+            structures.Spend(count, "precincts");
 
             Jpeg2000Band[] bands;
             if (r == 0)
