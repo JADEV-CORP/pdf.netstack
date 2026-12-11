@@ -793,4 +793,66 @@ public sealed class TextExtractionTests
         Assert.IsNull(image.Encoding);
         Assert.Throws<PdfFormatException>(() => image.Decode());
     }
+
+    private static string Repeat(string text, int count) => string.Concat(Enumerable.Repeat(text, count));
+
+    // What the page's text costs to extract a second time, so that loading code is not counted.
+    private static long Allocated(PdfPage page, out string text)
+    {
+        _ = page.ExtractText();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        text = page.ExtractText();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [TestMethod]
+    public void DamagedRunsOfBracketsInContentAreSkippedWithoutReadingThemOverAndOver()
+    {
+        // Each run of 200 brackets ends in a keyword, which no array holds. Retrying the next
+        // bracket parsed the rest of the run again and threw again: 200 reads a run, each with a
+        // stack trace as deep as the run, 120 MB for the 100 runs.
+        var content = new StringBuilder("BT /F1 12 Tf 10 700 Td ");
+        for (int i = 0; i < 100; i++) content.Append('[', 200).Append(" P ");
+        content.Append("(hello) Tj ET");
+
+        long allocated = Allocated(Page(content.ToString(), Helvetica), out string text);
+
+        Assert.AreEqual("hello", text.Trim());
+        Assert.IsLessThan(20L << 20, allocated, "extracting the text allocated " + allocated + " bytes");
+    }
+
+    [TestMethod]
+    public void NestedRunsInContentAreSkippedInOnePassPastStrayKeywords()
+    {
+        // A dictionary skips stray keywords, so the run below nests far past the 256 levels the
+        // parser allows. Skipping it up to the first keyword left every later bracket of it to be
+        // tried, each reading the run to its depth again.
+        var content = new StringBuilder("BT /F1 12 Tf 10 700 Td ");
+        content.Append(Repeat("<<s\n", 500)).Append(Repeat("<</s", 3000)).Append(Repeat(">>", 3600)).Append(" (hello) Tj ET");
+
+        long allocated = Allocated(Page(content.ToString(), Helvetica), out string text);
+
+        Assert.AreEqual("hello", text.Trim());
+        Assert.IsLessThan(20L << 20, allocated, "extracting the text allocated " + allocated + " bytes");
+    }
+
+    [TestMethod]
+    public void DamagedRunsOfBracketsInAToUnicodeMapAreSkippedAndTheMappingAfterThemIsRead()
+    {
+        var map = new StringBuilder();
+        for (int i = 0; i < 100; i++) map.Append('[', 200).Append(" P\n");
+        map.Append(Repeat("<<s\n", 500)).Append(Repeat("<</s", 3000)).Append('\n');
+        map.Append("1 beginbfchar <41> <0058> endbfchar");
+
+        long allocated = Allocated(
+            Page(
+                "BT /F1 12 Tf 10 700 Td (A) Tj ET",
+                "/Font<</F1 10 0 R>>",
+                (10, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/ToUnicode 11 0 R>>"),
+                (11, "stream:|" + CMap(map.ToString()))),
+            out string text);
+
+        Assert.AreEqual("X", text.Trim());
+        Assert.IsLessThan(20L << 20, allocated, "extracting the text allocated " + allocated + " bytes");
+    }
 }

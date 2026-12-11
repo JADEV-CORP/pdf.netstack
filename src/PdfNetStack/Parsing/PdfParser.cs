@@ -65,6 +65,27 @@ internal sealed class PdfParser
     /// </summary>
     public bool NestingExceeded { get; private set; }
 
+    // Where the arrays and dictionaries still open begin, outermost first. A failed ParseObject
+    // leaves the ones it failed inside; a successful one leaves none.
+    private readonly List<int> _open = [];
+
+    /// <summary>
+    /// The first position at or after <paramref name="from"/> where a new <see cref="ParseObject"/>
+    /// can read something other than the failure the last one ended in. An array or dictionary that
+    /// the failed read was inside of would read the same bytes up to the same damage, so it is
+    /// stepped over: retrying each bracket of a long damaged run costs the whole run every time.
+    /// </summary>
+    public int ResumeAfterFailure(int from)
+    {
+        while (true)
+        {
+            Position = from;
+            SkipWhitespaceAndComments();
+            if (_open.BinarySearch(Position) < 0) return from;
+            from = Position + 1;
+        }
+    }
+
     /// <summary>
     /// Tokens this parser may read; <see cref="NextToken"/> throws at the next one. A caller sets
     /// it to what its own budget has left, so one operand cannot read past the budget.
@@ -224,10 +245,57 @@ internal sealed class PdfParser
         return true;
     }
 
+    /// <summary>
+    /// After <see cref="ParseObject"/> failed on <see cref="NestingExceeded"/>: steps over the
+    /// rest of the run it was reading in one pass, to the bracket that closes the outermost array or
+    /// dictionary or to the next keyword that is no value, since an operand cannot hold one. A caller
+    /// that retried one bracket further in would read the same deep run again for every bracket in
+    /// it, quadratic in its length. False when the data ends inside a string, after which nothing
+    /// can be read.
+    /// </summary>
+    public bool SkipNestedRun()
+    {
+        int depth = _open.Count;
+        try
+        {
+            while (true)
+            {
+                int at = Position;
+                Token t = NextToken();
+                switch (t.Kind)
+                {
+                    case TokenKind.EndOfInput:
+                        return true;
+                    case TokenKind.ArrayStart or TokenKind.DictStart:
+                        depth++;
+                        break;
+                    case TokenKind.ArrayEnd or TokenKind.DictEnd:
+                        if (--depth <= 0) return true;
+                        break;
+                    case TokenKind.Keyword when !IsValueKeyword(Span[t.Start..t.End]):
+                        Position = at;
+                        return true;
+                }
+            }
+        }
+        catch (PdfFormatException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsValueKeyword(ReadOnlySpan<byte> k) =>
+        k.SequenceEqual("true"u8) || k.SequenceEqual("false"u8) || k.SequenceEqual("null"u8) || (k.Length == 1 && k[0] is (byte)')' or (byte)'{' or (byte)'}');
+
     /// <summary>Parses one direct object. References "n g R" are recognised by lookahead.</summary>
     public PdfObject ParseObject(int depth = 0)
     {
-        if (depth == 0) NestingExceeded = false;
+        if (depth == 0)
+        {
+            NestingExceeded = false;
+            _open.Clear();
+        }
+
         if (depth > MaxNesting)
         {
             NestingExceeded = true;
@@ -263,6 +331,7 @@ internal sealed class PdfParser
                 return new PdfString(DecodeHexString(s[(t.Start + 1)..t.End]), wasHex: true);
             case TokenKind.ArrayStart:
             {
+                _open.Add(t.Start);
                 var items = new List<PdfObject>();
                 while (true)
                 {
@@ -280,11 +349,18 @@ internal sealed class PdfParser
                     items.Add(ParseObject(depth + 1));
                 }
 
+                _open.RemoveAt(_open.Count - 1);
                 return new PdfArray(items);
             }
 
             case TokenKind.DictStart:
-                return ParseDictionaryBody(depth);
+            {
+                _open.Add(t.Start);
+                PdfDictionary body = ParseDictionaryBody(depth);
+                _open.RemoveAt(_open.Count - 1);
+                return body;
+            }
+
             case TokenKind.Keyword:
             {
                 ReadOnlySpan<byte> k = s[t.Start..t.End];
