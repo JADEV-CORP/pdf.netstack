@@ -240,16 +240,17 @@ internal static class Paginator
 
     /// <param name="root">The laid out canvas.</param>
     /// <param name="pageHeight">The page area height of each page, from the first page of the canvas.</param>
-    /// <param name="maxPages">The most pages allowed.</param>
+    /// <param name="maxPages">The most pages the whole document may have.</param>
     /// <param name="start">Where the pages start, when the canvas holds content before them that other pages show.</param>
     /// <param name="last">The box whose end is the end of the pages, when content after it shows on other pages.</param>
-    /// <exception cref="HtmlConversionException">The canvas needs more than <paramref name="maxPages"/> pages.</exception>
-    public static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start = null, BoxFragment? last = null) =>
-        Paginate(root, pageHeight, maxPages, start, last, out _);
+    /// <param name="pagesBefore">The pages of the document before this canvas, which count towards <paramref name="maxPages"/>.</param>
+    /// <exception cref="HtmlConversionException">The document needs more than <paramref name="maxPages"/> pages.</exception>
+    public static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start = null, BoxFragment? last = null, int pagesBefore = 0) =>
+        Paginate(root, pageHeight, maxPages, start, last, out _, pagesBefore);
 
-    /// <inheritdoc cref="Paginate(BoxFragment, Func{int, double}, int, double?, BoxFragment?)"/>
+    /// <inheritdoc cref="Paginate(BoxFragment, Func{int, double}, int, double?, BoxFragment?, int)"/>
     /// <param name="steps">The breaks and ranges looked at, so tests can check the work grows with the breaks, not with breaks times pages.</param>
-    internal static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start, BoxFragment? last, out long steps)
+    internal static List<Slice> Paginate(BoxFragment root, Func<int, double> pageHeight, int maxPages, double? start, BoxFragment? last, out long steps, int pagesBefore = 0)
     {
         var candidates = new List<Candidate>();
         var avoid = new List<(double Top, double Bottom)>();
@@ -276,7 +277,7 @@ internal static class Paginator
         {
             // Every page takes another slice, so the limit also ends a canvas whose positions are
             // too large for a page height to move them.
-            if (slices.Count >= maxPages) throw new HtmlConversionException($"The document needs more than {maxPages} pages. Set HtmlConverterOptions.MaxPages to allow more; unset, it scales with the length of the HTML.");
+            if (pagesBefore + slices.Count >= maxPages) throw new HtmlConversionException($"The document needs more than {maxPages} pages. Set HtmlConverterOptions.MaxPages to allow more; unset, it scales with the length of the HTML.");
             double height = pageHeight(slices.Count);
             List<RepeatedHeader> headers = repeats
                 .Where(r => top > r.Start + Epsilon && top < r.End - Epsilon)

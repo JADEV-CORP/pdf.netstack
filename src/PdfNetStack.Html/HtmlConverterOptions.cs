@@ -86,9 +86,10 @@ public sealed class HtmlConverterOptions
     /// sizes run to kilometres or whose page area is a few pixels, ends with
     /// <see cref="HtmlConversionException"/> instead of using memory without bound. Each page costs
     /// tens of kilobytes, so when this is not set the limit scales with the input: 500 pages plus
-    /// one per 1024 characters of the HTML, and never more than 10000, the value read back then.
-    /// Documents of more than 500 pages with less HTML than that per page, such as a run of labels,
-    /// need it set. Once set, it is the limit whatever the input.
+    /// one per 1024 characters of the HTML, and never more than 10000. Reading it while it is not
+    /// set returns 10000, the most the scaled limit can be. Documents of more than 500 pages with
+    /// less HTML than that per page, such as a run of labels, need it set. Once set, it is the
+    /// limit whatever the input, counted over all the pages of the document.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>
     public int MaxPages
