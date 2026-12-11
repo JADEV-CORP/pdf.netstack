@@ -102,4 +102,14 @@ public sealed class ShapingTests
         List<int> glyphs = [.. Arabic().Shape("ب‌ب‍").Select(g => g.Glyph)];
         CollectionAssert.AreEqual(new[] { 12, 11 }, glyphs);
     }
+
+    [TestMethod]
+    public void LigaturesAndContextualFormsKeepTheirGlyphs()
+    {
+        // Guards the bounds on the number of components a ligature or context rule may ask for.
+        PdfOpenTypeFont font = Arabic();
+        CollectionAssert.AreEqual(new[] { 5 }, font.Shape("fi").Select(g => g.Glyph).ToArray());
+        CollectionAssert.AreEqual(new[] { 24 }, font.Shape("لا").Select(g => g.Glyph).ToArray());
+        CollectionAssert.AreEqual(new[] { 15, 14, 12 }, font.Shape("ببب").Select(g => g.Glyph).ToArray());
+    }
 }
