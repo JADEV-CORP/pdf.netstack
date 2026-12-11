@@ -68,6 +68,7 @@ export default defineConfig({
             'guides/edit-pages',
             'guides/large-files',
             'guides/cancellation-and-progress',
+            'guides/dependency-injection',
             'guides/drawing',
             'guides/fonts-and-text',
             'guides/images',
