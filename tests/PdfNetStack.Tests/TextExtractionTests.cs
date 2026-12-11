@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using PdfNetStack.Drawing;
 using PdfNetStack.Fonts;
@@ -764,7 +763,7 @@ public sealed class TextExtractionTests
         double x = 20;
         for (int i = 0; i < words; i++)
         {
-            content.Append(CultureInfo.InvariantCulture, $"1 0 0 1 {x:F2} {20000 - (i * 9.5):F2} Tm (abcdefghijkl) Tj ");
+            content.Append(FormattableString.Invariant($"1 0 0 1 {x:F2} {20000 - (i * 9.5):F2} Tm (abcdefghijkl) Tj "));
             x += 70 + (i * 0.01);
         }
 
@@ -776,7 +775,7 @@ public sealed class TextExtractionTests
         string text = page.ExtractText();
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        Assert.AreEqual(words, text.Split("abcdefghijkl").Length - 1);
+        Assert.AreEqual(words, text.Split(new[] { "abcdefghijkl" }, StringSplitOptions.None).Length - 1);
         Assert.IsLessThan(40L << 20, allocated, "extracting the text allocated " + allocated + " bytes");
     }
 
