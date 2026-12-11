@@ -20,6 +20,10 @@ const PACKAGE = {
   'PdfNetStack.Html': 'PdfNetStack.Html',
   'PdfNetStack.Hyphenation': 'PdfNetStack.Hyphenation',
   'PdfNetStack.Ocr': 'PdfNetStack.Ocr',
+  'PdfNetStack.DataIngestion': 'PdfNetStack.DataIngestion',
+  'PdfNetStack.Extensions.Hosting': 'PdfNetStack.Extensions.Hosting',
+  // AddPdfNetStack lives in the namespace .NET uses for service registration.
+  'Microsoft.Extensions.DependencyInjection': 'PdfNetStack.Extensions.Hosting',
 };
 const NAMESPACE_ORDER = [
   'PdfNetStack',
@@ -30,6 +34,9 @@ const NAMESPACE_ORDER = [
   'PdfNetStack.Html',
   'PdfNetStack.Hyphenation',
   'PdfNetStack.Ocr',
+  'PdfNetStack.DataIngestion',
+  'PdfNetStack.Extensions.Hosting',
+  'Microsoft.Extensions.DependencyInjection',
 ];
 
 const nsSlug = (ns) => ns.toLowerCase().replace(/\./g, '-');

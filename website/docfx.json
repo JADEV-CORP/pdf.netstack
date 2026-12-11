@@ -6,6 +6,8 @@
           "src": "../src",
           "files": [
             "PdfNetStack/PdfNetStack.csproj",
+            "PdfNetStack.DataIngestion/PdfNetStack.DataIngestion.csproj",
+            "PdfNetStack.Extensions.Hosting/PdfNetStack.Extensions.Hosting.csproj",
             "PdfNetStack.Html/PdfNetStack.Html.csproj",
             "PdfNetStack.Hyphenation/PdfNetStack.Hyphenation.csproj",
             "PdfNetStack.Ocr/PdfNetStack.Ocr.csproj",
