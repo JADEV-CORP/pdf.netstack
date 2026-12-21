@@ -60,6 +60,9 @@
   million px. They now end with `HtmlConversionException` within 6 MB.
 - Fixed, found by fuzzing: a 2,384 byte WOFF font declaring a 64 MB table allocated it before its
   data ran out. WOFF tables now grow with the data inflated, as WOFF2 tables already did.
+- Fixed, found by fuzzing: text extraction built its line search for every block of a page, even a
+  block of one letter. An 11 KB file with 55,627 letters, each on its own line, allocated 85 MB.
+  A block of one line is now read directly, with the same text.
 
 ## 1.3.0 (2026-12-11)
 

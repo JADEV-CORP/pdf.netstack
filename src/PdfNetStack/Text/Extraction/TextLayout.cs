@@ -486,6 +486,17 @@ internal static class TextLayout
             items[k] = new Item(i, l, Math.Min(a, b), Math.Max(a, b), Dot(l.BaselineStart, n), Math.Max(l.FontSize, 0.01), kinds[i]);
         }
 
+        // A block often is one line of one size, and a page can have as many blocks as letters:
+        // the search below would build its tables for each of them.
+        bool oneLine = items.Length > 0;
+        for (int k = 1; k < items.Length && oneLine; k++) oneLine = items[k].Size == items[0].Size && items[k].V == items[0].V;
+        if (oneLine)
+        {
+            pace.Step(items.Length);
+            AlongBaseline(items);
+            return [items];
+        }
+
         // Letters of one size on one baseline always join the same line, whatever their order, so
         // lines are found once for each distinct size and position: largest first, then from the
         // top down.
