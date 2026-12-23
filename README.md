@@ -5,10 +5,11 @@ survive, and every output is proved equivalent to its input before you get it. M
 it is also a home for code leaving PDFsharp now that 6.5.0 is AGPL-3.0. No native binaries, no
 dependencies on .NET 8 and later.
 
-[![CI](https://github.com/JADEV-CORP/pdf.netstack/actions/workflows/ci.yml/badge.svg)](https://github.com/JADEV-CORP/pdf.netstack/actions/workflows/ci.yml)
-[![NuGet](https://img.shields.io/nuget/v/PdfNetStack.svg)](https://www.nuget.org/packages/PdfNetStack)
-[![NuGet downloads](https://img.shields.io/nuget/dt/PdfNetStack.svg)](https://www.nuget.org/packages/PdfNetStack)
+[![NuGet version](https://img.shields.io/nuget/v/PdfNetStack.svg)](https://www.nuget.org/packages/PdfNetStack)
+[![Total downloads](https://img.shields.io/nuget/dt/PdfNetStack.svg?label=total%20downloads&color=blue)](https://www.nuget.org/packages/PdfNetStack)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/JADEV-CORP/pdf.netstack/actions/workflows/ci.yml/badge.svg)](https://github.com/JADEV-CORP/pdf.netstack/actions/workflows/ci.yml)
+[![.NET](https://img.shields.io/badge/.NET-8%20%7C%2010%20%7C%20Framework%204.6.2%2B-512BD4.svg)](https://www.jadev-corp.com/pdfnetstack/)
 
 Documentation, guides and benchmarks: **[jadev-corp.com/pdfnetstack](https://www.jadev-corp.com/pdfnetstack/)**.
 Built and maintained by [JADEV](https://www.jadev-corp.com/en), software engineering.
