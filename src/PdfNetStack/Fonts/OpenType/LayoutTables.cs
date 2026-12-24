@@ -85,7 +85,11 @@ internal sealed class LayoutTable
         _scripts = table + U16(d, table + 4);
         _features = table + U16(d, table + 6);
         _lookups = table + U16(d, table + 8);
-        _cache = new Lookup?[U16(d, _lookups)];
+
+        // The count comes from the font and sets the shaper's work budget, so it stops at the
+        // offsets the table has room for: 560 bytes once claimed 29,797 lookups.
+        int room = (table + font.Table(tag).Length - _lookups - 2) / 2;
+        _cache = new Lookup?[Math.Min(U16(d, _lookups), Math.Max(0, room))];
         if (U16(d, table + 2) >= 1 && Offset32(d, table + 10) is var variations and > 0 && font.Coordinates.Length > 0)
         {
             try
