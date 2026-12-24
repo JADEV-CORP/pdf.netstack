@@ -9,7 +9,8 @@ gets fixes for high and critical issues for three months after its successor is 
 
 | Version | Supported |
 |---|---|
-| 1.3.x | Yes |
+| 1.4.x | Yes |
+| 1.3.x | High and critical fixes until three months after 1.4.0 is released |
 | 1.2.x | High and critical fixes until three months after 1.3.0 is released |
 | 1.1.x and earlier | No |
 
