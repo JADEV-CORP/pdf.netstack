@@ -74,6 +74,16 @@ every page, still gain about 2%, and their JPEG 2000 decoding takes 2 to 4 minut
 | Optimizer | `RemoveUsageRights`; progressive JPEG on by default |
 | Evidence and supply chain | The comparison with qpdf, MuPDF and Ghostscript on library defaults, published in the docs; fuzzing of 13 entry points on pull requests and nightly; build provenance attestations, SBOMs, CodeQL and OpenSSF Scorecard |
 
+**1.4** (on NuGet):
+
+| Area | Scope |
+|---|---|
+| Optimizer | Subsetting of fully embedded TrueType and CFF fonts; Type 1 to CFF (opt in); encrypted files that open are optimized and encrypted again as they were; lossless JBIG2 for bilevel images; linearized output with object streams |
+| Text for retrieval | `ReadText` in reading order, plain or Markdown, with artifacts and hidden text left out and reported; `PdfNetStack.DataIngestion` (preview), a reader for Microsoft.Extensions.DataIngestion |
+| Signatures | `IPdfSignatureProvider` for keys held outside the process, and two step signing with `PrepareSignatureAsync` and `CompleteSignatureAsync` |
+| Accessibility and invoices | Tagged authoring and PDF/UA-1 output; `PdfInvoice.TryRead` for Factur-X, ZUGFeRD and XRechnung |
+| Hosting | `PdfNetStack.Extensions.Hosting`: dependency injection, configuration binding and OpenTelemetry names |
+
 ## Next
 
 **Compression**

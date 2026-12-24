@@ -35,7 +35,9 @@ reading order with column detection, words and letters with bounds, fonts and si
 extraction with decoding to pixels, OCR for scans, and the creation features: a canvas, embedded
 fonts, forms, signatures, PDF/A and HTML to PDF. Version 1.2 adds hyphenation and a Tesseract OCR
 engine. Version 1.3 adds resource limits for a whole document, for files from untrusted sources.
-All four versions are on NuGet.
+Version 1.4 adds text and
+Markdown for language models, signing with a key held outside the process and PDF/UA-1 output. All
+five versions are on NuGet.
 
 ## Security advisory
 

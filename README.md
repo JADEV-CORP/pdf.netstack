@@ -132,6 +132,8 @@ dotnet add package PdfNetStack.Html       # HTML and CSS to PDF
 dotnet add package PdfNetStack.Hyphenation   # hyphenation patterns for 29 language sets
 dotnet tool install -g PdfNetStack.Ocr.Tool   # OCR from the command line: pdfnetstack-ocr
 dotnet add package PdfNetStack.Ocr.Tesseract  # OCR with an installed Tesseract
+dotnet add package PdfNetStack.Extensions.Hosting  # dependency injection and telemetry
+dotnet add package PdfNetStack.DataIngestion --prerelease  # reader for Microsoft.Extensions.DataIngestion
 ```
 
 The command line tool also comes as a single native executable, with no .NET install needed:
@@ -977,6 +979,10 @@ in the [roadmap](docs/ROADMAP.md).
 | Large files and serverless | Documents opened on demand from files and streams that cannot seek, image and decode limits, progressive and asynchronous saving, a streaming optimizer for files larger than memory; Native AOT on linux-x64 and linux-arm64; AWS Lambda and Azure Functions samples | 1.1 |
 | Resource limits | `PdfLimits` for a whole document, with an `Untrusted` preset; `PdfDocument.Diagnostics`; `PdfLimitExceededException`; `LimitExceeded` in the optimizer | 1.3 |
 | Servers | Cancellation tokens and progress on long calls, `MergeAsync` one input at a time, `SplitTo`, `ExtractPages`; tagged PDFs stay tagged through merge and split; `Form.Fill` and `TryGetField` | 1.3 |
+| Text for retrieval | `ReadText` and `ReadTextAsync`: reading order, plain or Markdown, hidden text reported; `PdfNetStack.DataIngestion` (preview) | 1.4 |
+| External signing | `IPdfSignatureProvider` and `PdfSigner.SignAsync` for keys outside the process; two step signing | 1.4 |
+| Accessibility | Tagged authoring through `PdfDocument.Structure`; PDF/UA-1 output | 1.4 |
+| Hosting | `PdfNetStack.Extensions.Hosting`: dependency injection, configuration, OpenTelemetry names | 1.4 |
 
 ### Low level access
 
