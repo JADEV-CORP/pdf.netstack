@@ -63,6 +63,9 @@
 - Fixed, found by fuzzing: text extraction built its line search for every block of a page, even a
   block of one letter. An 11 KB file with 55,627 letters, each on its own line, allocated 85 MB.
   A block of one line is now read directly, with the same text.
+- Fixed, found by fuzzing: a 5,540 byte font whose 560 byte `GPOS` table claims 29,797 lookups
+  allocated 349 MB while shaping one line. The shaper's work budget grew with the claimed count,
+  which now stops at the lookups the table has room for.
 
 ## 1.3.0 (2026-12-11)
 
