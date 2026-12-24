@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 (unreleased)
+## 1.4.0 (2026-12-24)
 
 - Fonts: the optimizer subsets fully embedded TrueType and CFF fonts to the glyphs the document can
   show (`SubsetFonts`, on by default, `--no-font-subset` to turn it off). `ConvertType1Fonts`
