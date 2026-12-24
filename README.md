@@ -975,8 +975,8 @@ in the [roadmap](docs/ROADMAP.md).
 | OCR | `PdfNetStack.Ocr` add-on and `PdfNetStack.Ocr.Models`: searchable scans, Latin and Arabic, scans in one image or several, pages scanned sideways, an application supplied rasterizer; the `pdfnetstack-ocr` tool | 1.1 |
 | OCR with Tesseract | `PdfNetStack.Ocr.Tesseract`: an engine that runs an installed `tesseract`, any language it has data for | 1.2 |
 | Large files and serverless | Documents opened on demand from files and streams that cannot seek, image and decode limits, progressive and asynchronous saving, a streaming optimizer for files larger than memory; Native AOT on linux-x64 and linux-arm64; AWS Lambda and Azure Functions samples | 1.1 |
-| Resource limits | `PdfLimits` for a whole document, with an `Untrusted` preset; `PdfDocument.Diagnostics`; `PdfLimitExceededException`; `LimitExceeded` in the optimizer | 1.3, not yet on NuGet |
-| Servers | Cancellation tokens and progress on long calls, `MergeAsync` one input at a time, `SplitTo`, `ExtractPages`; tagged PDFs stay tagged through merge and split; `Form.Fill` and `TryGetField` | 1.3, not yet on NuGet |
+| Resource limits | `PdfLimits` for a whole document, with an `Untrusted` preset; `PdfDocument.Diagnostics`; `PdfLimitExceededException`; `LimitExceeded` in the optimizer | 1.3 |
+| Servers | Cancellation tokens and progress on long calls, `MergeAsync` one input at a time, `SplitTo`, `ExtractPages`; tagged PDFs stay tagged through merge and split; `Form.Fill` and `TryGetField` | 1.3 |
 
 ### Low level access
 
