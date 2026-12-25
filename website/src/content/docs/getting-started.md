@@ -43,16 +43,16 @@ The same managed code runs on Windows, Linux and macOS. CI runs the test suite o
 
 | Package | What it is | On NuGet |
 |---|---|---|
-| `PdfNetStack` | The library | 1.4.0 |
-| `PdfNetStack.Tool` | The `pdfnetstack` command line tool | 1.4.0 |
-| `PdfNetStack.Html` | HTML and CSS to PDF | 1.4.0 |
-| `PdfNetStack.Hyphenation` | Hyphenation patterns for paragraphs and `hyphens: auto` | 1.4.0 |
-| `PdfNetStack.Ocr` | OCR add-on for scanned PDFs | 1.4.0 |
-| `PdfNetStack.Ocr.Tesseract` | OCR through a `tesseract` you installed | 1.4.0 |
+| `PdfNetStack` | The library | 1.4.1 |
+| `PdfNetStack.Tool` | The `pdfnetstack` command line tool | 1.4.1 |
+| `PdfNetStack.Html` | HTML and CSS to PDF | 1.4.1 |
+| `PdfNetStack.Hyphenation` | Hyphenation patterns for paragraphs and `hyphens: auto` | 1.4.1 |
+| `PdfNetStack.Ocr` | OCR add-on for scanned PDFs | 1.4.1 |
+| `PdfNetStack.Ocr.Tesseract` | OCR through a `tesseract` you installed | 1.4.1 |
 | `PdfNetStack.Ocr.Models` | The OCR models, versioned on their own | 1.0.0 |
-| `PdfNetStack.Ocr.Tool` | The `pdfnetstack-ocr` command line tool, models included | 1.4.0 |
-| `PdfNetStack.Extensions.Hosting` | [Dependency injection, configuration and telemetry](/guides/dependency-injection/) for .NET 8 and later | 1.4.0 |
-| `PdfNetStack.DataIngestion` | A [reader for Microsoft.Extensions.DataIngestion](/guides/text-for-rag/), in preview | 1.4.0-preview |
+| `PdfNetStack.Ocr.Tool` | The `pdfnetstack-ocr` command line tool, models included | 1.4.1 |
+| `PdfNetStack.Extensions.Hosting` | [Dependency injection, configuration and telemetry](/guides/dependency-injection/) for .NET 8 and later | 1.4.1 |
+| `PdfNetStack.DataIngestion` | A [reader for Microsoft.Extensions.DataIngestion](/guides/text-for-rag/), in preview | 1.4.1-preview |
 
 ```bash
 dotnet add package PdfNetStack            # library
