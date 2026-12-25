@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.1 (2026-12-25)
 
 - Fixed, found by fuzzing: a JPEG frame may claim no more blocks than its data can code, one bit
   each. The check allowed 16 times that, so a 20 KB PDF with a 63,037 x 211 image allocated 101 MB
