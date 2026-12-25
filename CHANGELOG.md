@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Fixed, found by fuzzing: a JPEG frame may claim no more blocks than its data can code, one bit
+  each. The check allowed 16 times that, so a 20 KB PDF with a 63,037 x 211 image allocated 101 MB
+  before the image was refused.
+- Fixed, found by fuzzing: the pixels a JBIG2 image decodes are limited by its size and by the
+  length of its data. A 153 byte input kept decoding symbols past the end of its data until it had
+  done eight pages of work.
+
 ## 1.4.0 (2026-12-24)
 
 - Fonts: the optimizer subsets fully embedded TrueType and CFF fonts to the glyphs the document can

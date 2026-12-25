@@ -250,18 +250,21 @@ internal ref struct JpegReader
 
         long mcusX = (width + 8L * maxH - 1) / (8 * maxH);
         long mcusY = (height + 8L * maxV - 1) / (8 * maxV);
-        long bytes = 0;
+        long bytes = 0, coded = 0;
         for (int i = 0; i < count; i++)
         {
-            bytes += mcusX * (s[7 + 3 * i] >> 4) * mcusY * (s[7 + 3 * i] & 15) * 64 * sizeof(short);
+            int h = s[7 + 3 * i] >> 4, v = s[7 + 3 * i] & 15;
+            bytes += mcusX * h * mcusY * v * 64 * sizeof(short);
+            coded += (long)BlocksFor(width, h, maxH) * BlocksFor(height, v, maxV);
         }
 
         if (bytes > _limit || bytes > Compat.MaxArrayLength) throw new JpegFormatException("JPEG exceeds the decode limit.");
 
-        // Every block a scan codes costs at least one bit of entropy data (its DC symbol), and the
-        // buffers hold at most 16 times the coded blocks (MCU padding at 4x4 sampling). A frame that
-        // claims more blocks than the data could carry is a decompression bomb, not an image.
-        if (bytes / (64 * sizeof(short)) > 16L * 8 * _data.Length) throw new JpegFormatException("JPEG frame is larger than its data can describe.");
+        // Every component must be scanned, and every block a scan codes costs at least one bit of
+        // entropy data (its DC symbol). Only the blocks that cover the image count: a scan of one
+        // component leaves out the MCU padding. A frame that claims more blocks than the data could
+        // carry is a decompression bomb, not an image.
+        if (coded > 8L * _data.Length) throw new JpegFormatException("JPEG frame is larger than its data can describe.");
 
         var components = new JpegComponent[count];
         try
@@ -269,10 +272,8 @@ internal ref struct JpegReader
             for (int i = 0; i < count; i++)
             {
                 int h = s[7 + 3 * i] >> 4, v = s[7 + 3 * i] & 15;
-                int samplesX = (width * h + maxH - 1) / maxH;
-                int samplesY = (height * v + maxV - 1) / maxV;
                 components[i] = new JpegComponent(s[6 + 3 * i], h, v, s[8 + 3 * i],
-                    (samplesX + 7) / 8, (samplesY + 7) / 8, (int)mcusX * h, (int)mcusY * v);
+                    BlocksFor(width, h, maxH), BlocksFor(height, v, maxV), (int)mcusX * h, (int)mcusY * v);
             }
         }
         catch
@@ -289,6 +290,9 @@ internal ref struct JpegReader
         };
         return new JpegImage(coding, width, height, components);
     }
+
+    /// <summary>The blocks that cover <paramref name="size"/> pixels in a component sampled at <paramref name="sampling"/> of <paramref name="max"/>.</summary>
+    private static int BlocksFor(int size, int sampling, int max) => ((size * sampling + max - 1) / max + 7) / 8;
 
     private void ReadScan(JpegImage image)
     {
