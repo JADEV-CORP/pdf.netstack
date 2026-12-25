@@ -6,18 +6,28 @@ internal sealed class Jbig2FormatException(string message) : Exception(message);
 /// <summary>
 /// The work one image may cost, in pixels decoded, drawn or copied. Every bitmap is paid for
 /// before it is allocated, so hostile sizes and counts stop here instead of in memory or time.
+/// Arithmetic decoding costs many times what drawing or copying a pixel does, and it never runs out
+/// of data, so the pixels decoded that way have a smaller allowance of their own.
 /// </summary>
-internal sealed class Jbig2Budget(long pixels)
+internal sealed class Jbig2Budget(long pixels, long decoded = long.MaxValue)
 {
     /// <summary>The cost of one coded step that is not a pixel: a symbol instance, a height class, an export run.</summary>
     public const int Step = 64;
 
     private long _left = pixels;
+    private long _decodedLeft = decoded;
 
     public void Spend(long pixels)
     {
         if (pixels < 0 || pixels > _left) throw new Jbig2FormatException("The data needs more work than the image size allows.");
         _left -= pixels;
+    }
+
+    /// <summary>Charges the pixels an arithmetic decoder is about to produce, on top of the bitmap that holds them.</summary>
+    public void SpendDecoded(long pixels)
+    {
+        if (pixels < 0 || pixels > _decodedLeft) throw new Jbig2FormatException("The data decodes to more pixels than its size and the image size allow.");
+        _decodedLeft -= pixels;
     }
 }
 

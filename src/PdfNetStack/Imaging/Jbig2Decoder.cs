@@ -23,7 +23,11 @@ internal static class Jbig2Decoder
         // Every bitmap, symbol, pattern and drawn pixel is paid for out of a few times the page.
         // Scanners that store the whole page as one symbol placed by a text region spend five
         // pages: the symbol, the page, the region, and drawing the symbol and then the region.
-        var budget = new Jbig2Budget(Math.Max(1L << 24, 8L * width * height));
+        // Decoding costs the most and a decoder past the end of its data goes on for ever, so those
+        // pixels get two pages (one coded, one refining it), room for a dictionary shared by small
+        // images, and 2048 more for each byte of data, well over what symbols compress to.
+        long pixels = (long)width * height, bytes = data.Length + (long)(globals?.Length ?? 0);
+        var budget = new Jbig2Budget(Math.Max(1L << 24, 8 * pixels), (2 * pixels) + (1L << 22) + (2048 * bytes));
         var page = new Jbig2Page(width, height, budget) { Cancellation = ct };
         if (globals is not null) page.Run(globals, Start(globals));
         page.Run(data, Start(data));

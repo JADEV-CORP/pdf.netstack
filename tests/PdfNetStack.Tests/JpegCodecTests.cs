@@ -358,12 +358,12 @@ public sealed class JpegCodecTests
     [TestMethod]
     public void FrameLargerThanItsDataIsRefused()
     {
-        // 4096 x 2048 is 131072 blocks: inside the decode limit, but 704 bytes cannot code that many.
+        // A block costs at least one bit, so 704 bytes code at most 5632 of them; 1024 x 512 is 8192.
         byte[] bomb = Fixture("gray-baseline.jpg");
         int sof = IndexOfMarker(bomb, 0xC0);
-        bomb[sof + 5] = 0x08;
+        bomb[sof + 5] = 0x02;
         bomb[sof + 6] = 0x00;
-        bomb[sof + 7] = 0x10;
+        bomb[sof + 7] = 0x04;
         bomb[sof + 8] = 0x00;
         JpegFormatException e = Assert.ThrowsExactly<JpegFormatException>(() => JpegReader.Read(bomb, Limit).Dispose());
         StringAssert.Contains(e.Message, "larger than its data");

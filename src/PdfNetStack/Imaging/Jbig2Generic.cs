@@ -31,6 +31,7 @@ internal static class Jbig2Generic
         Jbig2ArithmeticDecoder decoder, byte[] contexts, long width, long height, int template, bool typical, Jbig2Bitmap? skip, int[] at, Jbig2Budget budget)
     {
         Jbig2Bitmap b = Jbig2Bitmap.Create(width, height, budget);
+        budget.SpendDecoded((long)b.Width * b.Height);
         int w = b.Width, stride = b.Stride;
         byte[] d = b.Data;
         int ltp = 0;
@@ -196,6 +197,7 @@ internal static class Jbig2Generic
         Jbig2ArithmeticDecoder decoder, byte[] contexts, long width, long height, int template, Jbig2Bitmap reference, int dx, int dy, bool typical, int[] at, Jbig2Budget budget)
     {
         Jbig2Bitmap g = Jbig2Bitmap.Create(width, height, budget);
+        budget.SpendDecoded((long)g.Width * g.Height);
         Jbig2Bitmap r = reference;
         int ltp = 0;
         for (int y = 0; y < g.Height; y++)
