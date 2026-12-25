@@ -307,7 +307,7 @@ public sealed class Jbig2DecoderTests
     {
         // 32 bytes of symbols that decode past their end, on a 2048 x 2048 page (found by fuzzing).
         byte[] input = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Fuzz", "jbig2", "crash-31243f6b93627cfc91adbd9ac981ce89f2771645"));
-        Jbig2FormatException e = Assert.ThrowsExactly<Jbig2FormatException>(() => Jbig2Decoder.Decode(input[76..], input[8..76], 2048, 2048));
+        Jbig2FormatException e = Assert.ThrowsExactly<Jbig2FormatException>(() => Jbig2Decoder.Decode(input.AsSpan(76).ToArray(), input.AsSpan(8, 68).ToArray(), 2048, 2048));
         StringAssert.Contains(e.Message, "more pixels than its size");
     }
 
