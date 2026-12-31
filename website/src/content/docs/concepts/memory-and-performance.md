@@ -149,7 +149,7 @@ Parsing and graph work run on one thread. Stream recompression and stream compar
 parallel, after every object they need has been resolved.
 
 On the public corpus (196.6 MiB), the Native AOT command line tool on one thread per file took
-about as long as qpdf, its proof of every output included. On a private corpus of 1,296 files
+43 s in all, its proof of every output included, and qpdf 25 s. On a private corpus of 1,296 files
 (569 MiB), version 1.0 took about 65 seconds on an 8 core machine, 8 to 9 MB/s, lossless JPEG
 re-encoding included. See [Benchmarks](/benchmarks/).
 

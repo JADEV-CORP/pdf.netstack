@@ -7,7 +7,8 @@ no native binaries, no Ghostscript. Created and maintained by Jamal Abdelkhalek 
 
 PdfNetStack makes PDFs smaller without changing a single rendered pixel, then proves it: the
 output is re-read and compared to the source object by object before it is returned. If anything
-differs, you get your original bytes back. Signed and encrypted files are returned untouched.
+differs, you get your original bytes back. Signed files are returned untouched;
+encrypted files that open are optimized and encrypted again as they were.
 
 For teams leaving PDFsharp, whose 6.5.0 release is AGPL-3.0-only, PdfNetStack draws, edits,
 merges, splits, fills forms and encrypts under MIT. The
@@ -20,6 +21,15 @@ using PdfNetStack;
 var result = await PdfOptimizer.OptimizeFileAsync("manual.pdf", "manual.optimized.pdf");
 Console.WriteLine($"{result.Disposition}: saved {result.SavingPercent:F1}%");
 ```
+
+On 76 public PDFs, every output rendered and checked for what it kept:
+
+| Tool | Saved | Outputs that keep quality |
+|---|---:|---:|
+| PdfNetStack, lossless (defaults) | 12.3% | 76 of 76 |
+| qpdf, lossless | 5.7% | 59 of 76 |
+| PdfNetStack, `Balanced` preset | 22.5% | 76 of 76 |
+| Ghostscript, `/ebook` | 21.8% | 18 of 76 |
 
 ## Features
 
@@ -51,8 +61,8 @@ Console.WriteLine($"{result.Disposition}: saved {result.SavingPercent:F1}%");
   many at once with `Form.Fill`; links, notes, markup, stamps, ink and shapes; flattening.
 - **Signatures and archiving:** PAdES B-B, B-T, B-LT and B-LTA signing and verification with
   chain, revocation and policy checks; PDF/A-1b to PDF/A-4 output; Factur-X and ZUGFeRD invoices.
-- **Fails safe:** signed and encrypted files are never rewritten by the optimizer, damaged files
-  only when you allow it. Nesting, each decoded stream and each image are capped, and `PdfLimits`
+- **Fails safe:** signed files are never rewritten by the optimizer, damaged files only when you
+  allow it. Nesting, each decoded stream and each image are capped, and `PdfLimits`
   bounds what a whole document may cost, with an `Untrusted` preset for files from users.
   `PdfDocument.Diagnostics` says what a limit or a damaged part left out. Fuzzed on 13 entry
   points.
@@ -92,11 +102,11 @@ Tested on Windows, Linux and macOS, on .NET Framework 4.8, .NET 8 and .NET 10.
 
 ## Results
 
-On the public corpus of 77 openly licensed PDFs, with default options, PdfNetStack saved 11.2%
-losslessly and all 76 files PDFium can open kept their pages, text, rendering, tags, forms and
-signatures. qpdf 12.4.2 saved 5.7% and, on 12 of them, broke signatures, usage rights or PDF/A-1
-conformance or lost an outline; on the 64 files where both kept quality, PdfNetStack's output was
-8% smaller. Method, corpus and how to run it: [benchmarks](https://www.jadev-corp.com/pdfnetstack/benchmarks/).
+On the public corpus of 77 openly licensed PDFs, with default options, PdfNetStack 1.4.1 saved
+12.3% losslessly and all 76 files PDFium can open kept their pages, text, rendering, tags, forms
+and signatures. qpdf 12.4.2 saved 5.7% and, on 17 of them, broke signatures, usage rights or PDF/A
+conformance or lost an outline; on the 59 files where both kept quality, PdfNetStack's output was
+7% smaller. Method, corpus and how to run it: [benchmarks](https://www.jadev-corp.com/pdfnetstack/benchmarks/).
 
 On a private corpus of 1,296 real world PDFs (569 MiB), every optimized file was rendered with
 PDFium and compared with its original: zero differing pixels, zero verification failures.
