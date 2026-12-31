@@ -67,7 +67,11 @@ if (File.Exists(settingsFile))
 
 int pid = Environment.ProcessId;
 string run = pid.ToString() + "-" + Guid.NewGuid().ToString("N");
-File.WriteAllText(Path.Combine(folder, $"pid-{run}.txt"), pid.ToString());
+
+// Tests kill this process as soon as the file is there, so it only takes its name once it is written.
+string started = Path.Combine(folder, $"starting-{run}.tmp");
+File.WriteAllText(started, pid.ToString());
+File.Move(started, Path.Combine(folder, $"pid-{run}.txt"));
 File.WriteAllLines(Path.Combine(folder, $"args-{run}.txt"), arguments);
 File.WriteAllLines(Path.Combine(folder, $"env-{run}.txt"), ["OMP_THREAD_LIMIT=" + Environment.GetEnvironmentVariable("OMP_THREAD_LIMIT"), "LC_ALL=" + Environment.GetEnvironmentVariable("LC_ALL"), "CWD=" + Environment.CurrentDirectory]);
 long begin = Stopwatch.GetTimestamp();
