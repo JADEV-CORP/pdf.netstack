@@ -7,6 +7,8 @@ sidebar:
 faq:
   - q: Is PDFsharp still MIT licensed?
     a: PDFsharp 6.2.4 and every 6.x release before it are listed on NuGet under MIT, and a published version keeps its license. PDFsharp 6.5.0, published on 14 October 2026, and 7.0.0-preview-2 carry the license expression AGPL-3.0-only, and the publisher offers a commercial license as the alternative.
+  - q: Can PDFsharp code run on PdfNetStack without rewriting it?
+    a: Most of it, from 1.5. The PdfNetStack.PdfSharp package has the names and namespaces of PDFsharp 6 on the PdfNetStack engine, for drawing, merging, forms, links and encryption. MigraDoc, charts and bar codes are not included.
   - q: Can PDFsharp and PdfNetStack be used in the same project?
     a: Yes. Both are managed .NET libraries without native code. Some type names exist in both, such as PdfDocument and PdfPage, so give one of them an alias while both are referenced.
   - q: Does PdfNetStack have an equivalent of MigraDoc?
@@ -20,13 +22,51 @@ compiled against PDFsharp 6.2.4.
 
 ## Short answer
 
-Most drawing code moves line by line: `XGraphics` and `PdfGraphics` share the coordinate system
+There are two ways. To keep the code as it is, change the package: see
+[Keep the code](#keep-the-code). To use PdfNetStack's own API, which does more, move the calls over:
+most drawing code moves line by line: `XGraphics` and `PdfGraphics` share the coordinate system
 and most method names. Opening, fonts, forms and encryption change shape, as the
 [table](#common-calls) shows. MigraDoc has no equivalent.
 
 ```bash
 dotnet add package PdfNetStack
 ```
+
+## Keep the code
+
+From 1.5, the `PdfNetStack.PdfSharp` package has PDFsharp's names in PDFsharp's namespaces, on this
+engine and under MIT. Replace the reference and build:
+
+```bash
+dotnet remove package PDFsharp
+dotnet add package PdfNetStack.PdfSharp
+```
+
+It covers drawing with `XGraphics` and `XTextFormatter`, font resolvers, opening, merging and
+reordering pages, bookmarks, links, annotations, forms, attachments, passwords, and the low level
+`Elements`. Text is measured as PDFsharp 6.2.4 measures it, so lines break in the same places. The
+test suite runs the same code on both and compares measurements, page sizes and the place of every
+letter.
+
+What it leaves out, and code using it does not compile: MigraDoc, charts, bar codes, XPS,
+`PdfSharp.Snippets`, the digital signature and accessibility APIs, `ContentReader`, trim margins.
+`XGraphicsPath.AddString` compiles and throws `NotSupportedException`.
+
+What it does differently:
+
+- Installed fonts are found without a font resolver. One you set is asked first.
+- A request for RC4 gives AES with 128 bits.
+- More images open: PNG with 1, 2, 4 or 16 bits, GIF, and more kinds of BMP.
+- Form values are drawn at once, `SelectedIndex` of radio buttons tells which one is on, and
+  `foreach` over the fields gives fields instead of references.
+- Content is always compressed, whatever `doc.Options` says.
+- Several `XGraphics` may be open on one page, and pages can come from any open document.
+
+`doc.ToPdfNetStack()` gives the `PdfNetStack.PdfDocument` behind a document, to sign it, read its
+text or flatten its form, so code can move over one call at a time. The package is not made by, or
+connected with, empira Software or the PDFsharp project, and contains none of their code.
+
+The rest of this page is about PdfNetStack's own API.
 
 ## The license change
 
