@@ -169,7 +169,7 @@ internal static class Scenarios
     {
         var document = new PdfDocument();
         var font = new XFont("Test-Regular", 20);
-        XGraphics g = XGraphics.FromPdfPage(document.AddPage());
+        XGraphics g = XGraphics.FromPdfPage(A4Page(document));
         g.DrawString("HAT", font, XBrushes.Black, 50, 60);
         g.DrawString("Vox", font, XBrushes.Black, new XPoint(150, 60), XStringFormats.Center);
         double y = 100;
@@ -201,7 +201,7 @@ internal static class Scenarios
         foreach (string line in read(Save(document))) yield return "drawing " + line;
 
         document = new PdfDocument();
-        g = XGraphics.FromPdfPage(document.AddPage(), XGraphicsUnit.Millimeter);
+        g = XGraphics.FromPdfPage(A4Page(document), XGraphicsUnit.Millimeter);
         yield return $"millimeters: {N(g.PageSize)} {N(g.MeasureString("HAT", font))}";
         g.DrawString("HAT", new XFont("Test-Regular", 5), XBrushes.Black, 20, 30);
         g.Dispose();
@@ -211,7 +211,7 @@ internal static class Scenarios
     private static IEnumerable<string> Layout(PageReader read)
     {
         var document = new PdfDocument();
-        XGraphics g = XGraphics.FromPdfPage(document.AddPage());
+        XGraphics g = XGraphics.FromPdfPage(A4Page(document));
         double y = 40;
         foreach (XParagraphAlignment alignment in new[] { XParagraphAlignment.Left, XParagraphAlignment.Center, XParagraphAlignment.Right, XParagraphAlignment.Justify })
         {
@@ -282,5 +282,13 @@ internal static class Scenarios
             using XGraphics g = XGraphics.FromPdfPage(new PdfDocument().AddPage());
             g.DrawString(null!, new XFont("Test-Regular", 10), XBrushes.Black, 0, 0);
         });
+    }
+
+    /// <summary>The size of a new page depends on the region of the machine, so scenarios set it.</summary>
+    private static PdfPage A4Page(PdfDocument document)
+    {
+        PdfPage page = document.AddPage();
+        page.Size = PageSize.A4;
+        return page;
     }
 }

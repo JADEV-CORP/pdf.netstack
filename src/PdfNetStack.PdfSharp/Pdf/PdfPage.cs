@@ -32,21 +32,11 @@ public sealed class PdfPage : PdfDictionary
 
     internal override CoreObjects.PdfReference? CoreReference => Core is { } page ? new CoreObjects.PdfReference(page.Number, 0) : null;
 
-    internal static PageSize DefaultSize
-    {
-        get
-        {
-            try
-            {
-                return new RegionInfo(CultureInfo.CurrentCulture.Name).IsMetric ? PageSize.A4 : PageSize.Letter;
-            }
-            catch (ArgumentException)
-            {
-                // The invariant culture and neutral ones name no region.
-                return PageSize.A4;
-            }
-        }
-    }
+    /// <summary>
+    /// A4, or Letter where the machine's region uses inches. The current culture does not count: a
+    /// server that sets it per request must not give its visitors different pages.
+    /// </summary>
+    internal static PageSize DefaultSize => RegionInfo.CurrentRegion.IsMetric ? PageSize.A4 : PageSize.Letter;
 
     internal void Attach(PdfDocument document, Core.PdfPage core)
     {
