@@ -41,6 +41,8 @@ dotnet add package PdfNetStack
 The same job on the command line is `pdfnetstack optimize in.pdf out.pdf`, see
 [Command line](/cli/).
 
+![How the optimizer works: files that are not safe to rewrite are returned unchanged; the others are rewritten, read back and compared with the source; any difference, a limit reached or a saving under 1% returns the original file](/diagrams/optimizer-proof.svg)
+
 ## What the result tells you
 
 `PdfOptimizationResult` reports what was written and why.

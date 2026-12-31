@@ -6,42 +6,22 @@ what keeps it small, fast and provable.
 
 ## Pipeline
 
-```
-input bytes
-   |
-   v
-PdfFile.Open ............ header, xref chain (tables, streams, hybrid), object streams,
-   |                      reconstruction for damaged files; stream data sliced, not copied
-   v
-Safety screen ........... encrypted, signed, incremental, damaged, too large -> return input
-   |
-   v
-ObjectGraph.Collect ..... breadth first from /Root and /Info; everything else is garbage;
-   |                      marks identity sensitive objects; optional stripping
-   v
-ContentAnalysis ......... reads all content once: names each resource dictionary is looked
-   |                      up with, which streams are content only, glyphs each font shows
-   v
-ResourcePruner .......... drops resource entries no content can name
-FontProgramMerger ....... replaces subsets of one TrueType font by their union
-InheritedAttributes ..... (Linearize) moves inherited page attributes onto the pages
-   |
-   v
-StreamRecompressor ...... parallel; decode compression layers, compact content streams,
-   |                      try candidates, keep smallest; hash what each stream decodes to
-   v
-Deduplicator ............ canonical serialization + SHA-256, streams by decoded content,
-   |                      merged to a fixpoint
-   v
-PdfDocumentWriter ....... renumber, pack object streams, write xref stream
-LinearizedWriter ........ (Linearize) Annex F layout, two xref sections, hint stream
-   |
-   v
-EquivalenceVerifier ..... re-open source and output, walk both graphs, compare decoded streams
-   |
-   v
-output = verified rewrite, or input bytes
-```
+![The optimizer pipeline: read, analyze, reduce, write and prove, with the classes of each stage](diagrams/optimizer-pipeline.svg)
+
+| Stage | What it does |
+|---|---|
+| `PdfFile.Open` | Header, xref chain (tables, streams, hybrid), object streams, reconstruction for damaged files. Stream data is sliced, not copied |
+| Safety screen | Signed, incremental, damaged, too large, or encrypted and not openable: returns the input |
+| `ObjectGraph.Collect` | Breadth first from `/Root` and `/Info`; everything else is garbage. Marks identity sensitive objects; optional stripping |
+| `ContentAnalysis` | Reads all content once: the names each resource dictionary is looked up with, which streams are content only, the glyphs each font shows |
+| `ResourcePruner` | Drops resource entries no content can name |
+| `FontPasses` | Subsets fully embedded fonts (`FontSubsetter`), converts Type 1 to CFF when asked (`Type1Converter`) |
+| `FontProgramMerger` | Replaces subsets of one TrueType font by their union |
+| `InheritedAttributes` | With `Linearize`, moves inherited page attributes onto the pages |
+| `StreamRecompressor` | In parallel: decodes compression layers, compacts content streams, tries candidates and keeps the smallest, hashes what each stream decodes to |
+| `Deduplicator` | Canonical serialization and SHA-256, streams by decoded content, merged to a fixpoint |
+| `PdfDocumentWriter` | Renumbers, packs object streams, writes the xref stream. With `Linearize`, `LinearizedWriter` writes the Annex F layout: two xref sections and a hint stream |
+| `EquivalenceVerifier` | Opens source and output again, walks both graphs, compares decoded streams. The output is the verified rewrite, or the input bytes |
 
 ## Source layout
 
