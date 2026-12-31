@@ -147,6 +147,7 @@ dotnet add package PdfNetStack.Html       # HTML and CSS to PDF
 dotnet add package PdfNetStack.Hyphenation   # hyphenation patterns for 29 language sets
 dotnet tool install -g PdfNetStack.Ocr.Tool   # OCR from the command line: pdfnetstack-ocr
 dotnet add package PdfNetStack.Ocr.Tesseract  # OCR with an installed Tesseract
+dotnet add package PdfNetStack.PdfSharp   # run code written for PDFsharp 6
 dotnet add package PdfNetStack.Extensions.Hosting  # dependency injection and telemetry
 dotnet add package PdfNetStack.DataIngestion --prerelease  # reader for Microsoft.Extensions.DataIngestion
 ```

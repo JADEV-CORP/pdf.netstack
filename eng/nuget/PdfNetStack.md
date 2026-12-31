@@ -13,7 +13,9 @@ encrypted files that open are optimized and encrypted again as they were.
 For teams leaving PDFsharp, whose 6.5.0 release is AGPL-3.0-only, PdfNetStack draws, edits,
 merges, splits, fills forms and encrypts under MIT. The
 [migration guide](https://www.jadev-corp.com/pdfnetstack/guides/migrate-from-pdfsharp/) maps the
-common PDFsharp 6 calls, with before and after code.
+common PDFsharp 6 calls, with before and after code. To keep the code as it is, use
+[PdfNetStack.PdfSharp](https://www.nuget.org/packages/PdfNetStack.PdfSharp), which has the names of
+PDFsharp 6 on this engine.
 
 ```csharp
 using PdfNetStack;
