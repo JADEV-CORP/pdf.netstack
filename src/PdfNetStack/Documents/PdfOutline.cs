@@ -81,6 +81,9 @@ public sealed class PdfOutline
     // The source item, kept so styling, colors and non-page actions survive a rewrite.
     internal PdfDictionary? Original { get; }
 
+    /// <summary>Entries the PDFsharp package adds to the written item: its color, style and exact view.</summary>
+    internal PdfDictionary? Extra { get; set; }
+
     internal bool DestinationChanged { get; private set; }
 }
 
@@ -238,6 +241,12 @@ public sealed class PdfOutlineCollection : Collection<PdfOutline>
                 {
                     d.Remove("Dest");
                 }
+            }
+
+            foreach (KeyValuePair<string, PdfObject> entry in item.Extra ?? [])
+            {
+                // A view of a page is worth writing only while that page is in this document.
+                if (entry.Key != "Dest" || d.ContainsKey("Dest")) d.Set(entry.Key, entry.Value);
             }
 
             int descendants = WriteLevel(doc, item.Children, d, numbers[i], depth + 1);

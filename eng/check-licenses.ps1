@@ -21,6 +21,7 @@ $projects = @(
     'src/PdfNetStack.Ocr.Models/PdfNetStack.Ocr.Models.csproj',
     'src/PdfNetStack.Ocr.Tool/PdfNetStack.Ocr.Tool.csproj',
     'src/PdfNetStack.DataIngestion/PdfNetStack.DataIngestion.csproj',
+    'src/PdfNetStack.PdfSharp/PdfNetStack.PdfSharp.csproj',
     'src/PdfNetStack.Extensions.Hosting/PdfNetStack.Extensions.Hosting.csproj'
 )
 $buildOnly = @('Microsoft.NET.ILLink.Tasks')

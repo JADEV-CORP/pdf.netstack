@@ -154,6 +154,20 @@ internal static class Smoke
             Check(PdfDocument.Open(pdf).Pages.Count == 1, "hyphens: auto converts");
         });
 
+        Run("PDFsharp code", () =>
+        {
+            // The PDFsharp names on this engine: draw, save, read back.
+            var pdf = new PdfSharp.Pdf.PdfDocument();
+            using (var g = PdfSharp.Drawing.XGraphics.FromPdfPage(pdf.AddPage()))
+            {
+                g.DrawRectangle(PdfSharp.Drawing.XBrushes.Tomato, 10, 10, 100, 50);
+            }
+
+            using var stream = new MemoryStream();
+            pdf.Save(stream, false);
+            Check(PdfSharp.Pdf.IO.PdfReader.Open(stream, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import).PageCount == 1, "PDFsharp code saves and opens a document");
+        });
+
         Run("ocr types", () =>
         {
             // The OCR engine needs ONNX Runtime's native library and the models, which this app

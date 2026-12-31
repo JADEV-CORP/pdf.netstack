@@ -104,6 +104,7 @@ public sealed class PdfImage
         Format = format;
         PixelWidth = pixelWidth;
         PixelHeight = pixelHeight;
+        HasResolution = dpiX > 0 && dpiY > 0;
         HorizontalResolution = dpiX > 0 ? dpiX : DefaultDpi;
         VerticalResolution = dpiY > 0 ? dpiY : DefaultDpi;
         Orientation = orientation;
@@ -125,6 +126,9 @@ public sealed class PdfImage
 
     /// <summary>Vertical pixels per inch, as the file records it, else 96.</summary>
     public double VerticalResolution { get; }
+
+    /// <summary>False when the file records no resolution and 96 stands in for it.</summary>
+    internal bool HasResolution { get; }
 
     /// <summary>True when the image carries transparency: an alpha channel or a transparent color.</summary>
     public bool HasTransparency { get; }

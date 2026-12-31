@@ -1,0 +1,270 @@
+font Test-Regular: Test-Regular height 15.820312 16 ascent 2100 descent 600 spacing 2700 em 2048 cell 2100 600 2700 design 2100 2048
+font Test-Axes: Test-Axes height 15 15 ascent 950 descent 300 spacing 1250 em 1000 cell 950 300 1250 design 950 1000
+font Test-Arabic: Test-Arabic height 16.8 17 ascent 950 descent 450 spacing 1400 em 1000 cell 950 450 1400 design 950 1000
+font Test-Outlines: Test-Outlines height 15.6 16 ascent 950 descent 350 spacing 1300 em 1000 cell 950 350 1300 design 950 1000
+font Test-Thai: Test-Thai height 15.6 16 ascent 950 descent 350 spacing 1300 em 1000 cell 950 350 1300 design 950 1000
+measure 1 : 0 0
+measure 1 A: 0.600098 1.318359
+measure 1 HAT Vox: 3.629883 1.318359
+measure 1 AVAVAV: 3.600586 1.318359
+measure 1 ox|HAT: 3.279785 1.318359
+measure 9.5 : 0 0
+measure 9.5 A: 5.700928 12.524414
+measure 9.5 HAT Vox: 34.483887 12.524414
+measure 9.5 AVAVAV: 34.205566 12.524414
+measure 9.5 ox|HAT: 31.157959 12.524414
+measure 12 : 0 0
+measure 12 A: 7.201172 15.820312
+measure 12 HAT Vox: 43.558594 15.820312
+measure 12 AVAVAV: 43.207031 15.820312
+measure 12 ox|HAT: 39.357422 15.820312
+measure 144 : 0 0
+measure 144 A: 86.414062 189.84375
+measure 144 HAT Vox: 522.703125 189.84375
+measure 144 AVAVAV: 518.484375 189.84375
+measure 144 ox|HAT: 472.289062 189.84375
+style Regular: False False False False 17.998047 13.183594
+style Bold: True False False False 18.598047 13.183594
+style Italic: False True False False 17.998047 13.183594
+style BoldItalic: True True False False 18.598047 13.183594
+style Underline: False False True False 17.998047 13.183594
+style Strikeout: False False False True 17.998047 13.183594
+matrix: 1 2 3 4 5 6 det -2 inverse -2 1 1.5 -0.5 1 -2 point 36 52
+Prepend: translate 1 2 3 4 75 106 scale 2 4 9 12 5 6 rotate 2.366025 3.732051 2.098076 2.464102 5 6 shear 1.75 3 3.5 5 5 6 rotateAt 2.828427 4.242641 1.414214 1.414214 18.431458 35.289322
+Append: translate 1 2 3 4 15 26 scale 2 6 6 12 10 18 rotate -0.133975 2.232051 0.598076 4.964102 1.330127 7.696152 shear 2 2.25 5 4.75 8 7.25 rotateAt -0.707107 2.12132 -0.707107 4.949747 16.363961 6.564971
+product: -2 1 -4 3 3 13
+rect: union 10 20 115 40 intersect 25 30 15 10 inside False True touches True inflate 8 17 34 46 offset 12 23 30 40 center 25 40 empty True
+point: 4 6 vector 5 90 -2
+color 10 20 30 1: 210 0.5 0.078431 False Rgb False
+color 200 100 50 0.501961: 20 0.6 0.490196 False Rgb False
+color 240 248 255 1: 208 1 0.970588 True Rgb False
+color 255 255 255 0: 0 0 1 True Rgb False
+color 255 99 71 1: 9.130435 1 0.639216 True Rgb False
+cmyk: 0.1 0.2 0.3 0.4 rgb 137 122 107 gray 0.25 63
+names: 141 140 Darkslategray 255, 1, 2, 3 Red
+units: 595.275591 612 1 25.4 72
+size A0: 2384 3370
+size A3: 842 1191
+size A4: 595 842
+size A5: 420 595
+size B5: 499 709
+size Letter: 612 792
+size Legal: 612 1008
+size Ledger: 1224 792
+size Crown: 1440 1080
+landscape: 595 420 Landscape 1 0
+image Images/rgb8.png: 7 5 7 5 96 7 5
+image Images/gray8.png: 7 5 7 5 96 7 5
+image Images/palette8.png: 7 5 7 5 96 7 5
+image Images/rgba8.png: 7 5 7 5 96 7 5
+image Images/rgb8-interlaced-300dpi.png: 7 5 1.680003 1.200002 299.9994 1.680003 1.200002
+image Images/palette4-alpha.png: 7 5 7 5 96 7 5
+image Images/rotated.jpg: 40 20 20 10 144 20 10
+image Jpeg/gray-baseline.jpg: 61 45 61 45 72 61 45
+image Jpeg/ycc420-progressive.jpg: 61 45 61 45 72 61 45
+image Bmp/rgb24.bmp: 97 61 72.740907 45.744282 96.012 72.740907 45.744282
+image Bmp/pal8.bmp: 97 61 72.740907 45.744282 96.012 72.740907 45.744282
+transform: 0.5 0 0 0.5 10 15
+drawing page 1: 612.00 x 792.00 rotate 0
+drawing page 1 H at 50.00 732.00 size 20.00 angle 0.00
+drawing page 1 A at 62.98 732.00 size 20.00 angle 0.00
+drawing page 1 T at 74.98 732.00 size 20.00 angle 0.00
+drawing page 1 V at 134.20 724.31 size 20.00 angle 0.00
+drawing page 1 o at 146.20 724.31 size 20.00 angle 0.00
+drawing page 1 x at 156.20 724.31 size 20.00 angle 0.00
+drawing page 1 A at 50.00 671.49 size 20.00 angle 0.00
+drawing page 1 H at 62.00 671.49 size 20.00 angle 0.00
+drawing page 1 A at 137.50 611.49 size 20.00 angle 0.00
+drawing page 1 H at 149.50 611.49 size 20.00 angle 0.00
+drawing page 1 A at 225.00 551.49 size 20.00 angle 0.00
+drawing page 1 H at 237.00 551.49 size 20.00 angle 0.00
+drawing page 1 A at 50.00 479.31 size 20.00 angle 0.00
+drawing page 1 H at 62.00 479.31 size 20.00 angle 0.00
+drawing page 1 A at 137.50 419.31 size 20.00 angle 0.00
+drawing page 1 H at 149.50 419.31 size 20.00 angle 0.00
+drawing page 1 A at 225.00 359.31 size 20.00 angle 0.00
+drawing page 1 H at 237.00 359.31 size 20.00 angle 0.00
+drawing page 1 A at 50.00 287.86 size 20.00 angle 0.00
+drawing page 1 H at 62.00 287.86 size 20.00 angle 0.00
+drawing page 1 A at 137.50 227.86 size 20.00 angle 0.00
+drawing page 1 H at 149.50 227.86 size 20.00 angle 0.00
+drawing page 1 A at 225.00 167.86 size 20.00 angle 0.00
+drawing page 1 H at 237.00 167.86 size 20.00 angle 0.00
+drawing page 1 T at 312.32 673.34 size 20.00 angle -30.00
+drawing page 1 V at 400.00 392.00 size 20.00 angle -90.00
+drawing page 1 x at 70.00 712.00 size 10.00 angle 0.00
+millimeters: 215.9 279.4 35.996094 26.367188
+millimeters page 1: 612.00 x 792.00 rotate 0
+millimeters page 1 H at 56.69 706.96 size 14.17 angle 0.00
+millimeters page 1 A at 65.89 706.96 size 14.17 angle 0.00
+millimeters page 1 T at 74.40 706.96 size 14.17 angle 0.00
+layout page 1: 612.00 x 792.00 rotate 0
+layout page 1 H at 40.00 739.70 size 12.00 angle 0.00
+layout page 1 A at 47.79 739.70 size 12.00 angle 0.00
+layout page 1 T at 54.99 739.70 size 12.00 angle 0.00
+layout page 1 V at 67.60 739.70 size 12.00 angle 0.00
+layout page 1 o at 74.80 739.70 size 12.00 angle 0.00
+layout page 1 x at 80.80 739.70 size 12.00 angle 0.00
+layout page 1 A at 86.55 739.70 size 12.00 angle 0.00
+layout page 1 A at 99.76 739.70 size 12.00 angle 0.00
+layout page 1 V at 106.96 739.70 size 12.00 angle 0.00
+layout page 1 A at 114.16 739.70 size 12.00 angle 0.00
+layout page 1 T at 40.00 723.88 size 12.00 angle 0.00
+layout page 1 o at 46.59 723.88 size 12.00 angle 0.00
+layout page 1 T at 52.59 723.88 size 12.00 angle 0.00
+layout page 1 o at 59.18 723.88 size 12.00 angle 0.00
+layout page 1 H at 71.20 723.88 size 12.00 angle 0.00
+layout page 1 A at 78.98 723.88 size 12.00 angle 0.00
+layout page 1 T at 86.18 723.88 size 12.00 angle 0.00
+layout page 1 V at 40.00 708.05 size 12.00 angle 0.00
+layout page 1 A at 47.20 708.05 size 12.00 angle 0.00
+layout page 1 T at 54.40 708.05 size 12.00 angle 0.00
+layout page 1 H at 67.00 708.05 size 12.00 angle 0.00
+layout page 1 o at 74.79 708.05 size 12.00 angle 0.00
+layout page 1 T at 80.79 708.05 size 12.00 angle 0.00
+layout page 1 A at 93.40 708.05 size 12.00 angle 0.00
+layout page 1 H at 100.60 708.05 size 12.00 angle 0.00
+layout page 1 A at 108.38 708.05 size 12.00 angle 0.00
+layout page 1 V at 40.00 692.23 size 12.00 angle 0.00
+layout page 1 o at 47.20 692.23 size 12.00 angle 0.00
+layout page 1 x at 53.20 692.23 size 12.00 angle 0.00
+layout page 1 V at 58.95 692.23 size 12.00 angle 0.00
+layout page 1 T at 72.16 692.23 size 12.00 angle 0.00
+layout page 1 A at 78.75 692.23 size 12.00 angle 0.00
+layout page 1 T at 85.95 692.23 size 12.00 angle 0.00
+layout page 1 H at 98.56 692.23 size 12.00 angle 0.00
+layout page 1 A at 106.35 692.23 size 12.00 angle 0.00
+layout page 1 T at 113.55 692.23 size 12.00 angle 0.00
+layout page 1 H at 44.32 579.70 size 12.00 angle 0.00
+layout page 1 A at 52.11 579.70 size 12.00 angle 0.00
+layout page 1 T at 59.31 579.70 size 12.00 angle 0.00
+layout page 1 V at 71.92 579.70 size 12.00 angle 0.00
+layout page 1 o at 79.12 579.70 size 12.00 angle 0.00
+layout page 1 x at 85.12 579.70 size 12.00 angle 0.00
+layout page 1 A at 90.86 579.70 size 12.00 angle 0.00
+layout page 1 A at 104.08 579.70 size 12.00 angle 0.00
+layout page 1 V at 111.28 579.70 size 12.00 angle 0.00
+layout page 1 A at 118.48 579.70 size 12.00 angle 0.00
+layout page 1 T at 58.60 563.88 size 12.00 angle 0.00
+layout page 1 o at 65.19 563.88 size 12.00 angle 0.00
+layout page 1 T at 71.19 563.88 size 12.00 angle 0.00
+layout page 1 o at 77.78 563.88 size 12.00 angle 0.00
+layout page 1 H at 89.80 563.88 size 12.00 angle 0.00
+layout page 1 A at 97.59 563.88 size 12.00 angle 0.00
+layout page 1 T at 104.79 563.88 size 12.00 angle 0.00
+layout page 1 V at 47.20 548.05 size 12.00 angle 0.00
+layout page 1 A at 54.40 548.05 size 12.00 angle 0.00
+layout page 1 T at 61.60 548.05 size 12.00 angle 0.00
+layout page 1 H at 74.20 548.05 size 12.00 angle 0.00
+layout page 1 o at 81.99 548.05 size 12.00 angle 0.00
+layout page 1 T at 87.99 548.05 size 12.00 angle 0.00
+layout page 1 A at 100.60 548.05 size 12.00 angle 0.00
+layout page 1 H at 107.80 548.05 size 12.00 angle 0.00
+layout page 1 A at 115.59 548.05 size 12.00 angle 0.00
+layout page 1 V at 44.92 532.23 size 12.00 angle 0.00
+layout page 1 o at 52.12 532.23 size 12.00 angle 0.00
+layout page 1 x at 58.12 532.23 size 12.00 angle 0.00
+layout page 1 V at 63.87 532.23 size 12.00 angle 0.00
+layout page 1 T at 77.08 532.23 size 12.00 angle 0.00
+layout page 1 A at 83.67 532.23 size 12.00 angle 0.00
+layout page 1 T at 90.87 532.23 size 12.00 angle 0.00
+layout page 1 H at 103.48 532.23 size 12.00 angle 0.00
+layout page 1 A at 111.27 532.23 size 12.00 angle 0.00
+layout page 1 T at 118.47 532.23 size 12.00 angle 0.00
+layout page 1 H at 48.64 419.70 size 12.00 angle 0.00
+layout page 1 A at 56.42 419.70 size 12.00 angle 0.00
+layout page 1 T at 63.62 419.70 size 12.00 angle 0.00
+layout page 1 V at 76.23 419.70 size 12.00 angle 0.00
+layout page 1 o at 83.43 419.70 size 12.00 angle 0.00
+layout page 1 x at 89.43 419.70 size 12.00 angle 0.00
+layout page 1 A at 95.18 419.70 size 12.00 angle 0.00
+layout page 1 A at 108.40 419.70 size 12.00 angle 0.00
+layout page 1 V at 115.60 419.70 size 12.00 angle 0.00
+layout page 1 A at 122.80 419.70 size 12.00 angle 0.00
+layout page 1 T at 77.21 403.88 size 12.00 angle 0.00
+layout page 1 o at 83.80 403.88 size 12.00 angle 0.00
+layout page 1 T at 89.80 403.88 size 12.00 angle 0.00
+layout page 1 o at 96.38 403.88 size 12.00 angle 0.00
+layout page 1 H at 108.40 403.88 size 12.00 angle 0.00
+layout page 1 A at 116.19 403.88 size 12.00 angle 0.00
+layout page 1 T at 123.39 403.88 size 12.00 angle 0.00
+layout page 1 V at 54.40 388.05 size 12.00 angle 0.00
+layout page 1 A at 61.60 388.05 size 12.00 angle 0.00
+layout page 1 T at 68.80 388.05 size 12.00 angle 0.00
+layout page 1 H at 81.40 388.05 size 12.00 angle 0.00
+layout page 1 o at 89.19 388.05 size 12.00 angle 0.00
+layout page 1 T at 95.19 388.05 size 12.00 angle 0.00
+layout page 1 A at 107.80 388.05 size 12.00 angle 0.00
+layout page 1 H at 115.00 388.05 size 12.00 angle 0.00
+layout page 1 A at 122.79 388.05 size 12.00 angle 0.00
+layout page 1 V at 49.84 372.23 size 12.00 angle 0.00
+layout page 1 o at 57.04 372.23 size 12.00 angle 0.00
+layout page 1 x at 63.04 372.23 size 12.00 angle 0.00
+layout page 1 V at 68.79 372.23 size 12.00 angle 0.00
+layout page 1 T at 82.01 372.23 size 12.00 angle 0.00
+layout page 1 A at 88.59 372.23 size 12.00 angle 0.00
+layout page 1 T at 95.79 372.23 size 12.00 angle 0.00
+layout page 1 H at 108.40 372.23 size 12.00 angle 0.00
+layout page 1 A at 116.19 372.23 size 12.00 angle 0.00
+layout page 1 T at 123.39 372.23 size 12.00 angle 0.00
+layout page 1 H at 40.00 259.70 size 12.00 angle 0.00
+layout page 1 A at 47.79 259.70 size 12.00 angle 0.00
+layout page 1 T at 54.99 259.70 size 12.00 angle 0.00
+layout page 1 V at 71.92 259.70 size 12.00 angle 0.00
+layout page 1 o at 79.12 259.70 size 12.00 angle 0.00
+layout page 1 x at 85.12 259.70 size 12.00 angle 0.00
+layout page 1 A at 90.86 259.70 size 12.00 angle 0.00
+layout page 1 A at 108.40 259.70 size 12.00 angle 0.00
+layout page 1 V at 115.60 259.70 size 12.00 angle 0.00
+layout page 1 A at 122.80 259.70 size 12.00 angle 0.00
+layout page 1 T at 40.00 243.88 size 12.00 angle 0.00
+layout page 1 o at 46.59 243.88 size 12.00 angle 0.00
+layout page 1 T at 52.59 243.88 size 12.00 angle 0.00
+layout page 1 o at 59.18 243.88 size 12.00 angle 0.00
+layout page 1 H at 71.20 243.88 size 12.00 angle 0.00
+layout page 1 A at 78.98 243.88 size 12.00 angle 0.00
+layout page 1 T at 86.18 243.88 size 12.00 angle 0.00
+layout page 1 V at 40.00 228.05 size 12.00 angle 0.00
+layout page 1 A at 47.20 228.05 size 12.00 angle 0.00
+layout page 1 T at 54.40 228.05 size 12.00 angle 0.00
+layout page 1 H at 74.20 228.05 size 12.00 angle 0.00
+layout page 1 o at 81.99 228.05 size 12.00 angle 0.00
+layout page 1 T at 87.99 228.05 size 12.00 angle 0.00
+layout page 1 A at 107.80 228.05 size 12.00 angle 0.00
+layout page 1 H at 115.00 228.05 size 12.00 angle 0.00
+layout page 1 A at 122.79 228.05 size 12.00 angle 0.00
+layout page 1 V at 40.00 212.23 size 12.00 angle 0.00
+layout page 1 o at 47.20 212.23 size 12.00 angle 0.00
+layout page 1 x at 53.20 212.23 size 12.00 angle 0.00
+layout page 1 V at 58.95 212.23 size 12.00 angle 0.00
+layout page 1 T at 72.16 212.23 size 12.00 angle 0.00
+layout page 1 A at 78.75 212.23 size 12.00 angle 0.00
+layout page 1 T at 85.95 212.23 size 12.00 angle 0.00
+layout page 1 H at 98.56 212.23 size 12.00 angle 0.00
+layout page 1 A at 106.35 212.23 size 12.00 angle 0.00
+layout page 1 T at 113.55 212.23 size 12.00 angle 0.00
+import: 3 Title Author True True
+merged page 1: 320.00 x 400.00 rotate 90
+merged page 1 T at 50.00 340.00 size 20.00 angle 0.00
+merged page 2: 310.00 x 400.00 rotate 0
+merged page 2 H at 50.00 340.00 size 20.00 angle 0.00
+merged page 3: 300.00 x 400.00 rotate 0
+merged page 3 A at 50.00 340.00 size 20.00 angle 0.00
+modified page 1: 320.00 x 400.00 rotate 0
+modified page 1 T at 50.00 340.00 size 20.00 angle 0.00
+modified page 1 V at 80.00 340.00 size 20.00 angle 0.00
+modified page 2: 310.00 x 400.00 rotate 0
+modified page 2 H at 50.00 340.00 size 20.00 angle 0.00
+no password: PdfReaderException
+wrong password: PdfReaderException
+user password to import: ok
+user password to modify: PdfReaderException
+owner password to modify: ok
+no pages: InvalidOperationException
+not a pdf: InvalidOperationException
+missing file: FileNotFoundException
+missing font: InvalidOperationException
+negative rectangle: ArgumentException
+bad color: ArgumentException
+bad rotation: ArgumentException
+null text: ArgumentNullException

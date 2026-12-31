@@ -338,6 +338,28 @@ public sealed class PdfOpenTypeFont : PdfFont
         return true;
     }
 
+    internal override int UnitsPerEm => _file.UnitsPerEm;
+
+    /// <summary>
+    /// Ascent, descent and line spacing in design units as GDI and PDFsharp take them, which is not
+    /// how browsers do; null for a font without the table that has them.
+    /// </summary>
+    internal (int Ascent, int Descent, int LineSpacing)? GdiMetrics
+    {
+        get
+        {
+            if (!_file.HasOs2 || _file.WinAscent + _file.WinDescent <= 0) return null;
+            if ((_file.FsSelection & 0x80) != 0)
+            {
+                int ascent = _file.TypoAscender + _file.TypoLineGap;
+                return (ascent, -_file.TypoDescender, ascent - _file.TypoDescender);
+            }
+
+            return (_file.WinAscent, _file.WinDescent,
+                Math.Max(_file.WinAscent + _file.WinDescent, _file.HheaAscender - _file.HheaDescender + _file.HheaLineGap));
+        }
+    }
+
     internal override double GetAdvance(int glyph) => Math.Round(_file.Advance(glyph) * _scale, 2);
 
     internal override double GetKerning(int left, int right) =>
