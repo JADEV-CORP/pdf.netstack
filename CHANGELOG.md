@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (2026-12-31)
 
 - New package `PdfNetStack.PdfSharp`: the API of PDFsharp 6 on this engine, under MIT, so code
   written for PDFsharp compiles and gives the same pages after changing the package reference.
