@@ -609,6 +609,9 @@ internal sealed partial class Shaper
                 }
 
                 if (next >= 0) return next;
+
+                // A context that ran nested lookups before its damaged part may have removed glyphs.
+                if (i >= _buffer.Count) return -1;
             }
 
             return -1;
@@ -764,7 +767,7 @@ internal sealed partial class Shaper
             // Each component takes its own glyph from the buffer, so a count past the glyphs left
             // cannot match; the count comes from the font and must not size an array before that.
             if (components == 0 || components > _buffer.Count - i || !Budget()) continue;
-            var positions = new int[components];
+            int[] positions = Scratch(components);
             positions[0] = i;
             bool match = true;
             for (int k = 1; k < components && match; k++)
@@ -780,8 +783,8 @@ internal sealed partial class Shaper
             // The first glyph becomes the ligature; marks skipped between components remember which component they belong to.
             GlyphInfo first = _buffer[i];
             int id = _nextLigatureId++;
-            MergeClusters(i, positions[^1] + 1);
-            first.Text = string.Concat(positions.Select(p => _buffer[p].Text));
+            MergeClusters(i, positions[components - 1] + 1);
+            first.Text = string.Concat(positions.Take(components).Select(p => _buffer[p].Text));
             first.Glyph = U16(d, lig);
             first.LigatureId = id;
             first.Component = 0;
@@ -1003,11 +1006,21 @@ internal sealed partial class Shaper
     private static Func<int, bool> CoverageAt(byte[] d, int sub, int offsetField) =>
         g => Kerning.CoverageIndex(d, sub + U16(d, offsetField), g) >= 0;
 
+    private int[] _scratch = [];
+
+    // Positions while a rule is matched, reused by the next: a font can list thousands of rules
+    // that match nothing, and an array for each adds up.
+    private int[] Scratch(int length)
+    {
+        if (_scratch.Length < length) _scratch = new int[Math.Max(length, 2 * _scratch.Length)];
+        return _scratch;
+    }
+
     private int[]? MatchForward(int i, int count, Func<int, Func<int, bool>> test, Lookup lookup, bool first)
     {
         // The count comes from the font: past the glyphs left, no match exists and no array is needed.
         if (count > _buffer.Count - i) return null;
-        var positions = new int[count];
+        int[] positions = Scratch(count);
         positions[0] = i;
         if (first && !test(0)(_buffer[i].Glyph)) return null;
         for (int k = 1; k < count; k++)
@@ -1017,7 +1030,7 @@ internal sealed partial class Shaper
             positions[k] = j;
         }
 
-        return positions;
+        return positions.AsSpan(0, count).ToArray();
     }
 
     private bool MatchBackward(int i, int count, Func<int, Func<int, bool>> test, Lookup lookup)

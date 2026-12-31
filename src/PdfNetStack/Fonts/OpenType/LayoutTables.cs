@@ -216,11 +216,16 @@ internal sealed class LayoutTable
         if (langSys < 0) return result;
         int featureCount = U16(d, _features);
         int n = U16(d, langSys + 4);
+
+        // Features can share a table, in a damaged font thousands of them: each is read once.
+        var read = new Dictionary<int, int[]>();
         for (int i = 0; i < n; i++)
         {
             int index = U16(d, langSys + 6 + 2 * i);
             if (index >= featureCount) continue;
-            result.Add((Tag(d, _features + 2 + 6 * index), FeatureLookups(index)));
+            int feature = FeatureTable(index);
+            if (!read.TryGetValue(feature, out int[]? lookups)) read[feature] = lookups = FeatureLookups(feature);
+            result.Add((Tag(d, _features + 2 + 6 * index), lookups));
         }
 
         return result;
@@ -480,14 +485,25 @@ internal sealed class LayoutTable
     /// <summary>Extension lookups: type 7 in GSUB, 9 in GPOS.</summary>
     private bool IsExtension(int type) => type == _extensionType;
 
-    private int[] FeatureLookups(int index)
+    private int FeatureTable(int index) =>
+        _substitutions.TryGetValue(index, out int alternate) ? alternate : _features + U16(_data, _features + 2 + 6 * index + 4);
+
+    /// <summary>
+    /// The lookups a feature lists, each once and only those the table has: the list's length
+    /// comes from the font, and the others would never apply.
+    /// </summary>
+    private int[] FeatureLookups(int feature)
     {
         ReadOnlySpan<byte> d = _data;
-        int feature = _substitutions.TryGetValue(index, out int alternate) ? alternate : _features + U16(d, _features + 2 + 6 * index + 4);
         int n = U16(d, feature + 2);
-        var lookups = new int[n];
-        for (int k = 0; k < n; k++) lookups[k] = U16(d, feature + 4 + 2 * k);
-        return lookups;
+        var lookups = new SortedSet<int>();
+        for (int k = 0; k < n; k++)
+        {
+            int lookup = U16(d, feature + 4 + 2 * k);
+            if (lookup < _cache.Length) lookups.Add(lookup);
+        }
+
+        return [.. lookups];
     }
 }
 

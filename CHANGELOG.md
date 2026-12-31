@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Fixed, found by fuzzing: shaping text with a damaged OpenType font could throw
+  `ArgumentOutOfRangeException`, when a contextual rule removed glyphs before its damaged part.
+  The rule is now passed over, like any other damaged one.
+- Fixed, found by fuzzing: a font's feature lists are read once each, and keep only the lookups the
+  font has. A 30 KB font whose features claim thousands of lookups allocated 83 MB, now 0.3 MB.
+- Text extraction sorts letters in place, with the same text: 3% less memory over 400 ordinary
+  files, 10% to 16% on pages whose letters are placed one by one.
+
 ## 1.4.1 (2026-12-25)
 
 - Fixed, found by fuzzing: a JPEG frame may claim no more blocks than its data can code, one bit

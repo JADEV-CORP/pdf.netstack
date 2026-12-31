@@ -177,7 +177,8 @@ internal static class TextLayout
         // gutter, and the boxes count lines, characters and sizes as their letters would, so the
         // cut is the same as one over the letters, with far fewer boxes to sort.
         var n = new PdfPoint(-d.Y, d.X);
-        var boxes = new List<Box>(members.Count);
+        var boxes = new Box[members.Count];
+        int count = 0;
         for (int k = 0; k < members.Count; k++)
         {
             pace.Step();
@@ -187,21 +188,21 @@ internal static class TextLayout
             double u0 = Math.Min(a, b), u1 = Math.Max(a, b), v0 = v - (0.25 * size), v1 = v + (0.75 * size);
             bool rightToLeft = kinds[i] == Kind.Right;
             int chars = Math.Max(1, l.Text.Length);
-            if (boxes.Count > 0)
+            if (count > 0)
             {
-                Box run = boxes[^1];
+                Box run = boxes[count - 1];
                 if (run.V0 == v0 && run.V1 == v1 && run.Size == size && run.RightToLeft == rightToLeft && u0 >= run.U0 && u0 <= run.U1 + Touching)
                 {
-                    boxes[^1] = run with { Count = run.Count + 1, U1 = Math.Max(run.U1, u1), Chars = run.Chars + chars };
+                    boxes[count - 1] = run with { Count = run.Count + 1, U1 = Math.Max(run.U1, u1), Chars = run.Chars + chars };
                     continue;
                 }
             }
 
-            boxes.Add(new Box(k, 1, u0, u1, v0, v1, size, rightToLeft, chars));
+            boxes[count++] = new Box(k, 1, u0, u1, v0, v1, size, rightToLeft, chars);
         }
 
         var result = new List<List<int>>();
-        new Regions([.. boxes], members, pace).Cut(0, boxes.Count, 0, result);
+        new Regions(boxes, count, members, pace).Cut(0, count, 0, result);
         return result;
     }
 
@@ -212,7 +213,7 @@ internal static class TextLayout
     private const double Touching = 0.005;
 
     /// <summary>
-    /// The XY cut over one array of boxes. A region is a range of it: sorting a region puts each
+    /// The XY cut over the first boxes of an array. A region is a range of it: sorting a region puts each
     /// column or band it splits into in a range of its own, so nothing is copied.
     /// </summary>
     /// <remarks>
@@ -220,19 +221,18 @@ internal static class TextLayout
     /// distinct coordinates, and the lines of a block are sorted again. So sorts need not keep
     /// the previous order among equal keys.
     /// </remarks>
-    private sealed class Regions(Box[] boxes, List<int> members, Pace pace)
+    private sealed class Regions(Box[] boxes, int count, List<int> members, Pace pace)
     {
         // Sort scratch: keys and positions are sorted together, then the boxes, which are large
-        // to move, are moved once.
-        private readonly double[] _keys = new double[boxes.Length];
-        private readonly int[] _positions = new int[boxes.Length];
-        private readonly Box[] _moved = new Box[boxes.Length];
+        // to move, are moved once, in place.
+        private readonly double[] _keys = new double[count];
+        private readonly int[] _positions = new int[count];
 
         // Distinct lines and characters of the boxes before and from each position, for Columns.
-        private readonly int[] _linesBefore = new int[boxes.Length + 1];
-        private readonly int[] _linesFrom = new int[boxes.Length + 1];
-        private readonly int[] _charsBefore = new int[boxes.Length + 1];
-        private readonly int[] _charsFrom = new int[boxes.Length + 1];
+        private readonly int[] _linesBefore = new int[count + 1];
+        private readonly int[] _linesFrom = new int[count + 1];
+        private readonly int[] _charsBefore = new int[count + 1];
+        private readonly int[] _charsFrom = new int[count + 1];
         private readonly HashSet<long> _lineKeys = [];
 
         public void Cut(int from, int to, int depth, List<List<int>> result)
@@ -456,8 +456,7 @@ internal static class TextLayout
         {
             for (int i = from; i < to; i++) _positions[i] = i;
             Array.Sort(_keys, _positions, from, to - from);
-            for (int i = from; i < to; i++) _moved[i] = boxes[_positions[i]];
-            Array.Copy(_moved, from, boxes, from, to - from);
+            Reorder(boxes, _positions, from, to);
         }
     }
 
@@ -598,10 +597,33 @@ internal static class TextLayout
             start = end;
         }
 
-        Item[] copy = [.. line];
-        for (int k = 0; k < line.Length; k++) line[k] = copy[positions[k]];
+        Reorder(line, positions, 0, line.Length);
 
         static bool Before(in Item x, in Item y) => x.U0 < y.U0 || (x.U0 == y.U0 && x.Index < y.Index);
+    }
+
+    /// <summary>
+    /// Moves the element at positions[i] to i, for every i in [from, to), without a copy of the
+    /// array: each cycle of the permutation holds one element aside. Overwrites the positions.
+    /// </summary>
+    private static void Reorder<T>(T[] array, int[] positions, int from, int to)
+    {
+        for (int start = from; start < to; start++)
+        {
+            if (positions[start] == start) continue;
+            T held = array[start];
+            int at = start;
+            while (positions[at] != start)
+            {
+                int source = positions[at];
+                array[at] = array[source];
+                positions[at] = at;
+                at = source;
+            }
+
+            array[at] = held;
+            positions[at] = at;
+        }
     }
 
     private static long Key(double v, double bucket) => (long)Math.Floor(Math.Max(-1e15, Math.Min(1e15, v / bucket)));
