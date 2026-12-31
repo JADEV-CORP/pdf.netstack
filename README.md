@@ -52,7 +52,7 @@ standard requires.
 carry the license AGPL-3.0-only; 6.2.4 and earlier stay MIT. PdfNetStack draws, edits, merges,
 splits, fills forms and encrypts under MIT, with drawing calls that follow `XGraphics`. The
 [migration guide](https://www.jadev-corp.com/pdfnetstack/guides/migrate-from-pdfsharp/) maps the
-common calls, with before and after code.
+common calls, with before and after code. `PdfNetStack.PdfSharp` runs most PDFsharp code as it is.
 
 It also extracts text and images, converts HTML and CSS to PDF, signs to PAdES, writes PDF/A and
 makes scans searchable. See [Usage](#usage).
@@ -139,6 +139,8 @@ platform and a marshalling layer, for little measured gain. If profiling ever sh
 worth it, the pipeline stages are isolated enough to swap one out.
 
 ## Install
+
+![Which package to use: PdfNetStack for PDFs in code, PdfNetStack.PdfSharp to keep PDFsharp 6 code, PdfNetStack.Html for HTML and CSS, PdfNetStack.Ocr for scans, PdfNetStack.Hyphenation, PdfNetStack.Extensions.Hosting, PdfNetStack.DataIngestion for AI search and PdfNetStack.Tool for the command line. All run on PdfNetStack](docs/diagrams/packages.svg)
 
 ```bash
 dotnet add package PdfNetStack            # library
@@ -830,9 +832,12 @@ JPEG 2000 and JBIG2 data is then never decoded or touched, and CCITT data only b
 
 ## Safety model
 
+![How the optimizer works: files that are not safe to rewrite are returned unchanged; the others are rewritten, read back and compared with the source; any difference, a limit reached or a saving under 1% returns the original file](docs/diagrams/optimizer-proof.svg)
+
 The optimizer refuses to rewrite, and returns the input unchanged, when the file is:
 
-- encrypted,
+- encrypted, unless it opens with the empty password or the one given and can be encrypted again
+  as it was (before 1.4, any encrypted file),
 - digitally signed or has usage rights (any `/ByteRange`, signature dictionary, `/Perms` or `/DSS`);
   from 1.3, `RemoveUsageRights` rewrites a form whose only signature is usage rights, removing them,
 - incrementally updated, unless `AllowIncrementalUpdates` is set,
@@ -998,6 +1003,7 @@ in the [roadmap](docs/ROADMAP.md).
 | External signing | `IPdfSignatureProvider` and `PdfSigner.SignAsync` for keys outside the process; two step signing | 1.4 |
 | Accessibility | Tagged authoring through `PdfDocument.Structure`; PDF/UA-1 output | 1.4 |
 | Hosting | `PdfNetStack.Extensions.Hosting`: dependency injection, configuration, OpenTelemetry names | 1.4 |
+| PDFsharp code | `PdfNetStack.PdfSharp`: the names of PDFsharp 6 on this engine, for drawing, merging, forms, links and encryption | 1.5 |
 
 ### Low level access
 

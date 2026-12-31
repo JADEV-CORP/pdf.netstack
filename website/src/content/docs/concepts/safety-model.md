@@ -25,6 +25,8 @@ image, and from 1.3 `PdfLimits` caps what a whole document may cost; a run that 
 those returns the input with `LimitExceeded`. See
 [Resource limits and diagnostics](/concepts/resource-limits/).
 
+![How the optimizer works: files that are not safe to rewrite are returned unchanged; the others are rewritten, read back and compared with the source; any difference, a limit reached or a saving under 1% returns the original file](/diagrams/optimizer-proof.svg)
+
 ## Files returned unchanged
 
 | The file is | Reason reported | To rewrite it anyway |

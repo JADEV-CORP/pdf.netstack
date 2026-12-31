@@ -1,9 +1,10 @@
 // Copies the repository's own docs into the site at build time, so they are never edited twice:
 // CHANGELOG.md, docs/ROADMAP.md, docs/FIDELITY.md and docs/ARCHITECTURE.md. Adds frontmatter and
-// rewrites relative links to site pages or to the file on GitHub.
+// rewrites relative links to site pages or to the file on GitHub. Copies the diagrams of
+// docs/diagrams to public/diagrams.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -64,6 +65,7 @@ for (const doc of SOURCES) {
     const resolved = posix.normalize(posix.join(dir, path));
     const page = PAGE_FOR[resolved];
     if (page) return `](${page}${hash ? '#' + hash : ''})`;
+    if (/^docs\/diagrams\/.+\.svg$/.test(resolved)) return `](/diagrams/${posix.basename(resolved)})`;
     return `](${GITHUB}/blob/main/${resolved}${hash ? '#' + hash : ''})`;
   });
   const date = lastCommitDate(doc.from);
@@ -84,4 +86,15 @@ for (const doc of SOURCES) {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, front + text);
 }
-console.log(`sync-docs: ${SOURCES.length} pages`);
+
+const diagrams = join(repo, 'docs/diagrams');
+const publicDiagrams = join(website, 'public/diagrams');
+rmSync(publicDiagrams, { recursive: true, force: true });
+mkdirSync(publicDiagrams, { recursive: true });
+const exported = readdirSync(diagrams).filter((f) => f.endsWith('.svg'));
+for (const svg of exported) {
+  // Without its draw.io source nobody could edit the picture again.
+  if (!existsSync(join(diagrams, svg.replace(/\.svg$/, '.drawio')))) throw new Error(`docs/diagrams/${svg} has no .drawio source`);
+  copyFileSync(join(diagrams, svg), join(publicDiagrams, svg));
+}
+console.log(`sync-docs: ${SOURCES.length} pages, ${exported.length} diagrams`);

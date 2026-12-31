@@ -1,6 +1,7 @@
 // Remark plugin: a Markdown image pointing at /previews/<name>.webp becomes an <img> with its
 // width and height, so nothing shifts while it loads, lazy loading, and the base path. The files
-// are written by scripts/previews.py; a missing one fails the build.
+// are written by scripts/previews.py; a missing one fails the build. Diagrams, /diagrams/<name>.svg,
+// get the same and link to the file, so their text can be enlarged on a phone.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,27 +34,35 @@ export function webpSize(bytes) {
   throw new Error(`unknown WebP chunk ${chunk}`);
 }
 
+/** Width and height of an SVG file draw.io exported. */
+export function svgSize(text) {
+  const match = /<svg\b[^>]*\bwidth="(\d+)(?:px)?"[^>]*\bheight="(\d+)(?:px)?"/.exec(text);
+  if (!match) throw new Error('no width and height');
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 export default function remarkPreviews() {
   const base = BASE.replace(/\/$/, '');
   return (tree, file) => {
     visit(tree, 'image', (node, index, parent) => {
-      if (!node.url.startsWith('/previews/') || !parent || index === undefined) return;
+      const diagram = node.url.startsWith('/diagrams/');
+      if ((!diagram && !node.url.startsWith('/previews/')) || !parent || index === undefined) return;
       const path = node.url.slice(1);
       let size;
       try {
-        size = webpSize(readFileSync(join(PUBLIC, path)));
+        const bytes = readFileSync(join(PUBLIC, path));
+        size = diagram ? svgSize(bytes.toString('utf8')) : webpSize(bytes);
       } catch (error) {
-        throw new Error(`${file.path}: preview ${node.url}: ${error.message}. Run scripts/previews.py.`);
+        throw new Error(`${file.path}: ${node.url}: ${error.message}. Run scripts/${diagram ? 'sync-docs.mjs' : 'previews.py'}.`);
       }
-      if (!node.alt) throw new Error(`${file.path}: preview ${node.url} has no alt text`);
-      parent.children[index] = {
-        type: 'html',
-        value:
-          `<img src="${base}${node.url}" alt="${escape(node.alt)}" width="${size.width}" ` +
-          `height="${size.height}" loading="lazy" decoding="async" class="preview">`,
-      };
+      if (!node.alt) throw new Error(`${file.path}: ${node.url} has no alt text`);
+      const src = `${base}${node.url}`;
+      const img =
+        `<img src="${src}" alt="${escape(node.alt)}" width="${size.width}" ` +
+        `height="${size.height}" loading="lazy" decoding="async" class="preview">`;
+      parent.children[index] = { type: 'html', value: diagram ? `<a href="${src}">${img}</a>` : img };
     });
   };
 }

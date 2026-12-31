@@ -84,6 +84,12 @@ every page, still gain about 2%, and their JPEG 2000 decoding takes 2 to 4 minut
 | Accessibility and invoices | Tagged authoring and PDF/UA-1 output; `PdfInvoice.TryRead` for Factur-X, ZUGFeRD and XRechnung |
 | Hosting | `PdfNetStack.Extensions.Hosting`: dependency injection, configuration binding and OpenTelemetry names |
 
+**1.5** (on NuGet):
+
+| Area | Scope |
+|---|---|
+| PDFsharp code | `PdfNetStack.PdfSharp`: the API of PDFsharp 6 on this engine, measured against 6.2.4. No MigraDoc, charts or bar codes |
+
 ## Next
 
 **Compression**

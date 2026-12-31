@@ -1,0 +1,82 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="leaving-pdfsharp" name="leaving-pdfsharp">
+    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="700" pageHeight="520" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="start" value="Code written for PDFsharp 6" style="html=0;fontFamily=Helvetica;rounded=1;arcSize=8;absoluteArcSize=1;fillColor=#f1f5f9;strokeColor=#64748b;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#0f172a;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="240" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="q1" value="Does it use MigraDoc&#10;or charts?" style="html=0;fontFamily=Helvetica;rhombus;fillColor=#ffffff;strokeColor=#2563eb;strokeWidth=1.5;fontSize=12.5;fontStyle=1;fontColor=#1e3a8a;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="240" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="other" value="" style="html=0;fontFamily=Helvetica;rounded=1;arcSize=8;absoluteArcSize=1;fillColor=#ffffff;strokeColor=#64748b;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#0f172a;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="400" y="104" width="280" height="72" as="geometry"/>
+        </mxCell>
+        <mxCell id="other-title" value="Replace that part first" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=13;fontColor=#0f172a;fontStyle=1;" vertex="1" parent="other">
+          <mxGeometry x="0" y="11" width="280" height="17" as="geometry"/>
+        </mxCell>
+        <mxCell id="other-text" value="documents: HTML and CSS with PdfNetStack.Html&#10;charts: draw them, or place an SVG" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=11.5;fontColor=#475569;fontStyle=0;" vertex="1" parent="other">
+          <mxGeometry x="0" y="31" width="280" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="q2" value="Keep the rest&#10;as it is?" style="html=0;fontFamily=Helvetica;rhombus;fillColor=#ffffff;strokeColor=#2563eb;strokeWidth=1.5;fontSize=12.5;fontStyle=1;fontColor=#1e3a8a;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="240" width="240" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="own" value="" style="html=0;fontFamily=Helvetica;rounded=1;arcSize=8;absoluteArcSize=1;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#1e3a8a;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="400" y="250" width="280" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="own-title" value="PdfNetStack's own API" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=13;fontColor=#1e3a8a;fontStyle=1;" vertex="1" parent="own">
+          <mxGeometry x="0" y="8" width="280" height="17" as="geometry"/>
+        </mxCell>
+        <mxCell id="own-text" value="move the calls over, one by one:&#10;signing, optimizing, text extraction&#10;and more" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=11.5;fontColor=#475569;fontStyle=0;" vertex="1" parent="own">
+          <mxGeometry x="0" y="28" width="280" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="compat" value="" style="html=0;fontFamily=Helvetica;rounded=1;arcSize=8;absoluteArcSize=1;fillColor=#1e3a8a;strokeColor=#1e3a8a;strokeWidth=1.5;fontSize=13;fontStyle=1;fontColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="396" width="280" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="compat-title" value="PdfNetStack.PdfSharp" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=13;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="compat">
+          <mxGeometry x="0" y="15" width="280" height="17" as="geometry"/>
+        </mxCell>
+        <mxCell id="compat-text" value="change the package reference and rebuild:&#10;same names, same namespaces" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=11.5;fontColor=#dbeafe;fontStyle=0;" vertex="1" parent="compat">
+          <mxGeometry x="0" y="35" width="280" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" value="" style="html=0;fontFamily=Helvetica;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;endSize=5;strokeWidth=1.5;strokeColor=#64748b;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="start" target="q1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="" style="html=0;fontFamily=Helvetica;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;endSize=5;strokeWidth=1.5;strokeColor=#64748b;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="q1" target="other">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e3" value="" style="html=0;fontFamily=Helvetica;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;endSize=5;strokeWidth=1.5;strokeColor=#64748b;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="q1" target="q2">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="" style="html=0;fontFamily=Helvetica;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;endSize=5;strokeWidth=1.5;strokeColor=#64748b;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="q2" target="own">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e5" value="" style="html=0;fontFamily=Helvetica;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;endSize=5;strokeWidth=1.5;strokeColor=#64748b;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="q2" target="compat">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="" style="html=0;fontFamily=Helvetica;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;endSize=5;strokeWidth=1.5;strokeColor=#64748b;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="other" target="q2">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="540" y="216"/><mxPoint x="160" y="216"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e6" value="" style="html=0;fontFamily=Helvetica;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;endSize=5;strokeWidth=1.5;strokeColor=#2563eb;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="compat" target="own">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="l2" value="Yes" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#1e3a8a;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="290" y="118" width="40" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="l3" value="No" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#1e3a8a;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="130" y="194" width="40" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="l4" value="No" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#1e3a8a;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="290" y="268" width="40" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="l5" value="Yes" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#1e3a8a;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="168" y="356" width="40" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="l6" value="when you need more: document.ToPdfNetStack()" style="html=0;fontFamily=Helvetica;text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11.5;fontColor=#475569;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="312" y="442" width="360" height="18" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

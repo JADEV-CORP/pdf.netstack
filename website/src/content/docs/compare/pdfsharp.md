@@ -35,8 +35,8 @@ Version 1.1 adds a drawing canvas, embedded OpenType fonts with shaping for Arab
 left text, paragraph layout, forms, PAdES signatures, PDF/A output, text and image extraction, and
 HTML to PDF. Version 1.2 adds hyphenation. Version 1.3 adds resource limits for a whole document,
 for files from untrusted sources. Version 1.4 adds text and
-Markdown for language models, signing with a key held outside the process and PDF/UA-1 output. All
-five versions are on NuGet.
+Markdown for language models, signing with a key held outside the process and PDF/UA-1 output. Version
+1.5 adds a package that runs code written for PDFsharp 6. All six versions are on NuGet.
 
 ## Licensing in plain words
 
@@ -77,6 +77,7 @@ Read each license yourself, or ask your counsel, before you decide. This page is
 | PDF/A | 1.1: PDF/A-1b, 2b, 2u, 3b, 3u, 4, 4e, 4f | Early implementation, per its docs: new documents only, no choice of PDF/A level |
 | Forms | 1.1: create, fill, flatten | Limited AcroForm support, per its FAQ |
 | Text extraction | 1.1: text, words, letters | Low level only, per its FAQ |
+| Runs PDFsharp code | 1.5, `PdfNetStack.PdfSharp`: [most of it](/guides/migrate-from-pdfsharp/#keep-the-code), without MigraDoc and charts | Yes |
 | HTML to PDF | 1.1, `PdfNetStack.Html` | Not out of the box, per its FAQ |
 
 Sources for the PDFsharp column: [documentation](https://docs.pdfsharp.net/),

@@ -95,6 +95,19 @@ using PdfNetStack;
   them with PDFium; the images are committed so a local build works without running the samples,
   and CI renders them again before every build.
 
+## Diagrams
+
+Diagrams are draw.io files in `docs/diagrams/`, each next to the SVG exported from it. The repository
+documents and the site show the same SVG: `![alt text](/diagrams/<name>.svg)` on a page here,
+`![alt text](docs/diagrams/<name>.svg)` in the README. Edit the `.drawio` in draw.io, keep "Formatted
+text" off so labels stay text in the SVG, and export again from `docs/diagrams/`:
+
+```bash
+drawio -x -f svg --theme light --embed-svg-fonts false -b 10 -o <name>.svg <name>.drawio
+```
+
+The alt text says what the diagram says. The build fails when an SVG has no `.drawio` beside it.
+
 ## Checks
 
 | Check | Where | Fails the build when |

@@ -9,6 +9,7 @@ Packages on NuGet:
 - `PdfNetStack`: the library. Targets net8.0, net10.0 and netstandard2.0 (.NET Framework 4.6.2+). Trim and Native AOT compatible.
 - `PdfNetStack.Tool`: the `pdfnetstack` command line tool (`dotnet tool install -g PdfNetStack.Tool`).
 - `PdfNetStack.Html`: HTML and CSS to PDF without a browser.
+- `PdfNetStack.PdfSharp` (1.5): runs code written for PDFsharp 6 (`PdfSharp.Drawing`, `PdfSharp.Pdf`) under MIT, after changing only the package reference. No MigraDoc, charts or bar codes.
 - `PdfNetStack.Hyphenation`: hyphenation patterns, 29 sets from TeX's hyph-utf8.
 - `PdfNetStack.Ocr`, `PdfNetStack.Ocr.Models`, `PdfNetStack.Ocr.Tool` and `PdfNetStack.Ocr.Tesseract`: OCR for scanned PDFs.
 

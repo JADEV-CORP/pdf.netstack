@@ -28,8 +28,11 @@ most drawing code moves line by line: `XGraphics` and `PdfGraphics` share the co
 and most method names. Opening, fonts, forms and encryption change shape, as the
 [table](#common-calls) shows. MigraDoc has no equivalent.
 
+![Two ways to leave PDFsharp: replace MigraDoc and charts first, then keep the rest of the code with PdfNetStack.PdfSharp, or move its calls to the PdfNetStack API](/diagrams/leaving-pdfsharp.svg)
+
 ```bash
-dotnet add package PdfNetStack
+dotnet add package PdfNetStack.PdfSharp   # keep the code
+dotnet add package PdfNetStack            # use the PdfNetStack API
 ```
 
 ## Keep the code

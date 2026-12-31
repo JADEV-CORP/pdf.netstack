@@ -36,8 +36,8 @@ extraction with decoding to pixels, OCR for scans, and the creation features: a 
 fonts, forms, signatures, PDF/A and HTML to PDF. Version 1.2 adds hyphenation and a Tesseract OCR
 engine. Version 1.3 adds resource limits for a whole document, for files from untrusted sources.
 Version 1.4 adds text and
-Markdown for language models, signing with a key held outside the process and PDF/UA-1 output. All
-five versions are on NuGet.
+Markdown for language models, signing with a key held outside the process and PDF/UA-1 output. Version
+1.5 adds a package that runs code written for PDFsharp 6. All six versions are on NuGet.
 
 ## Security advisory
 
