@@ -108,6 +108,9 @@ public abstract class PdfFont
     /// <summary>Advance width of a glyph in thousandths of the font size.</summary>
     internal abstract double GetAdvance(int glyph);
 
+    /// <summary>Design units in the em square: 1000 for the standard fonts, what the file says for others.</summary>
+    internal virtual int UnitsPerEm => 1000;
+
     /// <summary>Adjustment between two glyphs in thousandths of the font size; negative moves them closer.</summary>
     internal virtual double GetKerning(int left, int right) => 0;
 

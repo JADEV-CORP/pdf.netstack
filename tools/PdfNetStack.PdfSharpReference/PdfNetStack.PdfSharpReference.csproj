@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Development tool: runs the scenarios the PdfNetStack.PdfSharp tests run, on PDFsharp itself, and
+    writes what it gives as the reference the tests compare with. Not packed, never shipped, and the
+    only project that references PDFsharp.
+
+      dotnet run (project folder) (fixtures folder)
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PdfSharpScenarios</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PdfNetStack\PdfNetStack.csproj" />
+    <Compile Include="..\..\tests\PdfNetStack.Tests\PdfSharpCompat\Scenarios.cs;..\..\tests\PdfNetStack.Tests\PdfSharpCompat\PageFacts.cs" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- MIT. The last MIT version: 6.5.0 and later are AGPL-3.0, so this one stays pinned. -->
+    <PackageReference Include="PDFsharp" Version="[6.2.4]" />
+    <!-- PDFsharp 6.2.4 asks for 8.0.1, which has known vulnerabilities. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>

@@ -25,6 +25,7 @@
     <ProjectReference Include="..\..\src\PdfNetStack.Ocr.Tesseract\PdfNetStack.Ocr.Tesseract.csproj" />
     <ProjectReference Include="..\..\src\PdfNetStack.DataIngestion\PdfNetStack.DataIngestion.csproj" />
     <ProjectReference Include="..\..\src\PdfNetStack.Extensions.Hosting\PdfNetStack.Extensions.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\PdfNetStack.PdfSharp\PdfNetStack.PdfSharp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,6 +36,7 @@
     <TrimmerRootAssembly Include="PdfNetStack.Ocr.Tesseract" />
     <TrimmerRootAssembly Include="PdfNetStack.DataIngestion" />
     <TrimmerRootAssembly Include="PdfNetStack.Extensions.Hosting" />
+    <TrimmerRootAssembly Include="PdfNetStack.PdfSharp" />
   </ItemGroup>
 
 </Project>

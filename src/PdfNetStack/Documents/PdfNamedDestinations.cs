@@ -92,6 +92,20 @@ public sealed class PdfNamedDestinations
         return changed;
     }
 
+    /// <summary>Defines a name in the name tree, in place of any destination it had there.</summary>
+    internal void Set(string name, PdfObject destination)
+    {
+        if (Tree() is null)
+        {
+            if (_doc.ResolveDictionary(_doc.Catalog["Names"]) is not PdfDictionary names) _doc.Catalog.Set("Names", names = new PdfDictionary());
+            names.Set("Dests", _doc.AddObject(new PdfDictionary()));
+        }
+
+        // Of two entries with one name the first stays, so the new one goes first.
+        PdfString key = PdfString.FromText(name);
+        RewriteTree([new Entry(name, key, destination, false), .. Entries().Where(e => !e.Legacy)], new Dictionary<string, string>(StringComparer.Ordinal));
+    }
+
     private sealed record Entry(string Name, PdfObject Key, PdfObject Value, bool Legacy);
 
     private PdfObject? Find(string name)

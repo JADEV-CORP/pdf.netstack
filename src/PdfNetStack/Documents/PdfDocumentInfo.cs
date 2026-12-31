@@ -61,7 +61,7 @@ public sealed class PdfDocumentInfo
         else Dictionary(create: true)!.Set(key, new PdfString(System.Text.Encoding.ASCII.GetBytes(PdfText.FormatDate(value.Value))));
     }
 
-    private PdfDictionary? Dictionary(bool create)
+    internal PdfDictionary? Dictionary(bool create)
     {
         if (_owner.InfoNumber is { } n && _owner.Objects.TryGetValue(n, out PdfObject? obj) && obj is PdfDictionary existing) return existing;
         if (!create) return null;

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New package `PdfNetStack.PdfSharp`: the API of PDFsharp 6 on this engine, under MIT, so code
+  written for PDFsharp compiles and gives the same pages after changing the package reference.
+  Covers drawing, text layout, merging, forms, links, bookmarks and encryption; text is measured as
+  PDFsharp 6.2.4 measures it. MigraDoc, charts and bar codes are not included.
+  `document.ToPdfNetStack()` gives the document to the rest of this library.
 - Fixed, found by fuzzing: shaping text with a damaged OpenType font could throw
   `ArgumentOutOfRangeException`, when a contextual rule removed glyphs before its damaged part.
   The rule is now passed over, like any other damaged one.
