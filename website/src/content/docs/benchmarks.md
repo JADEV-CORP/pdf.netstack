@@ -12,10 +12,10 @@ yourself.
 ## Short answer
 
 On the public corpus of 77 openly licensed PDFs, with the library defaults, PdfNetStack saved
-11.2% losslessly and every output kept quality. qpdf 12.4.2 saved 5.7%, and 12 of its 76 outputs
-lost something: signatures that no longer verify, usage rights, PDF/A-1 conformance or an
-outline. On the 64 files where both keep quality, PdfNetStack's output is 8% smaller. The
-`Balanced` preset saves 21.8% and every output keeps quality. On a mixed private corpus of 1,296
+12.3% losslessly and every output kept quality. qpdf 12.4.2 saved 5.7%, and 17 of its 76 outputs
+lost something: signatures that no longer verify, usage rights, PDF/A conformance or an
+outline. On the 59 files where both keep quality, PdfNetStack's output is 7% smaller. The
+`Balanced` preset saves 22.5% and every output keeps quality. On a mixed private corpus of 1,296
 files (569 MiB), PdfNetStack 1.0 with default options optimized 1,003 files from 568.9 MiB to
 469.0 MiB, 17.6% saved, with zero verification failures.
 
@@ -35,41 +35,40 @@ scores each output against its original:
 
 PdfNetStack runs with the library defaults, as an application that calls `PdfOptimizer.Optimize`
 without options gets them, as the Native AOT command line tool on one thread, so start up does
-not count and qpdf, which uses one thread, is matched. Measured on 18 November 2026 with qpdf
-12.4.2 and Ghostscript 10.05, on the 76 files PDFium can open (196.6 MiB):
+not count and qpdf, which uses one thread, is matched. Version 1.4.1, measured by CI on 28 December
+2026 with qpdf 12.4.2 and Ghostscript 10.02.1, on the 76 files PDFium can open (196.6 MiB):
 
 | Tool | Kind | Saved | Outputs that keep quality | Lost a feature |
 |---|---|---:|---:|---:|
-| PdfNetStack, defaults | lossless | 11.2% | 76 of 76 | 0 |
-| qpdf | lossless | 5.7% | 64 of 76 | 12 |
-| PdfNetStack, `Balanced` preset | lossy | 21.8% | 76 of 76 | 0 |
-| PdfNetStack, `Smallest` preset | lossy | 33.3% | 73 of 76 | 0 |
-| Ghostscript, `/printer` | lossy | -51.1% | 23 of 76 | 32 |
-| Ghostscript, `/ebook` | lossy | 32.1% | 23 of 76 | 32 |
+| PdfNetStack, defaults | lossless | 12.3% | 76 of 76 | 0 |
+| qpdf | lossless | 5.7% | 59 of 76 | 17 |
+| PdfNetStack, `Balanced` preset | lossy | 22.5% | 76 of 76 | 0 |
+| PdfNetStack, `Smallest` preset | lossy | 34.3% | 73 of 76 | 0 |
+| Ghostscript, `/printer` | lossy | -53.1% | 18 of 76 | 34 |
+| Ghostscript, `/ebook` | lossy | 21.8% | 18 of 76 | 34 |
 
 Head to head, only on the files where both outputs keep quality, so neither side wins by damaging
 a file:
 
 | PdfNetStack | Other | Files | PdfNetStack total | Other total | PdfNetStack smaller on | Larger on |
 |---|---|---:|---:|---:|---:|---:|
-| Defaults | qpdf | 64 | 154.1 MiB | 167.6 MiB | 45 | 18 |
-| `Balanced` | Ghostscript `/printer` | 23 | 18.4 MiB | 20.2 MiB | 19 | 4 |
-| `Smallest` | Ghostscript `/ebook` | 22 | 17.2 MiB | 16.9 MiB | 14 | 8 |
+| Defaults | qpdf | 59 | 135.1 MiB | 145.6 MiB | 48 | 11 |
+| `Balanced` | Ghostscript `/printer` | 18 | 10.0 MiB | 11.9 MiB | 16 | 2 |
+| `Smallest` | Ghostscript `/ebook` | 17 | 8.8 MiB | 11.0 MiB | 13 | 4 |
 
 What the numbers hide:
 
-- qpdf's 12 outputs below the bar: the signatures of 6 files no longer verify, 2 forms lost their
-  usage rights, 3 PDF/A-1b files got object streams, which PDF/A-1 (based on PDF 1.4) does not
-  have, and a damaged file lost its outline.
-- Of the 18 files where qpdf is smaller, PdfNetStack keeps 15 as they are by default: 7 with
-  incremental updates (flattening discards the earlier revisions, so it waits for
-  `AllowIncrementalUpdates`), 2 encrypted with an owner password, 1 that needed repair, and 5
-  where its rewrite saved less than the 1% `MinSavingPercent`. The other 3 are real gaps: raw XMP
-  metadata, inline images and optional content.
-- With `AllowIncrementalUpdates`, the 7 files with incremental updates go from 7.2 MiB to 5.5 MiB
+- qpdf's 17 outputs below the bar: the signatures of 6 files no longer verify, 2 forms lost their
+  usage rights, 8 files no longer conform to the PDF/A part they declare (veraPDF), and a damaged
+  file lost its outline.
+- The 11 files where qpdf is smaller are all files PdfNetStack keeps as they are by default: 7
+  with incremental updates (flattening discards the earlier revisions, so it waits for
+  `AllowIncrementalUpdates`), 1 that needed repair, and 3 where its rewrite saved less than the 1%
+  `MinSavingPercent`.
+- With `AllowIncrementalUpdates`, the 7 files with incremental updates go from 7.2 MiB to 4.9 MiB
   and all keep quality. The report lists them in a table of their own.
-- PdfNetStack's lossless run took about as long as qpdf's, one thread each, its proof of every
-  output included.
+- PdfNetStack's lossless run took 43 s and qpdf's 25 s, one thread each. PdfNetStack's time
+  includes the proof of every output.
 
 The weekly CI run adds MuPDF (`mutool clean`) and validates PDF/A with veraPDF; its report is the
 `compare-report` artifact of the Corpus benchmark workflow. To run it yourself:

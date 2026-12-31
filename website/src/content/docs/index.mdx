@@ -115,18 +115,17 @@ CI downloads 77 openly licensed and public domain PDFs (NIST and NASA publicatio
 government gazettes, test files) and runs PdfNetStack with its defaults next to qpdf, MuPDF and
 Ghostscript. Each output is scored on size, on rendering in PDFium and on what it kept: tags,
 forms, outlines, signatures, usage rights and PDF/A conformance. On the 76 files PDFium can open,
-18 November 2026:
+version 1.4.1, 28 December 2026:
 
 | Tool | Saved | Outputs that keep quality |
 |---|---:|---:|
-| PdfNetStack, lossless (defaults) | 11.2% | 76 of 76 |
-| qpdf 12.4.2, lossless | 5.7% | 64 of 76 |
-| PdfNetStack, balanced preset | 21.8% | 76 of 76 |
-| Ghostscript 10.05, `/ebook` | 32.1% | 23 of 76 |
+| PdfNetStack, lossless (defaults) | 12.3% | 76 of 76 |
+| qpdf 12.4.2, lossless | 5.7% | 59 of 76 |
+| PdfNetStack, balanced preset | 22.5% | 76 of 76 |
+| Ghostscript 10.02.1, `/ebook` | 21.8% | 18 of 76 |
 
-On the 64 files where both keep quality, PdfNetStack's output is 8% smaller than qpdf's, in about
-the same time on one thread, its proof of every output included. Signed files are kept as they
-are, by design, and so were encrypted files in the version measured. Method and how to run it yourself on [Benchmarks](/benchmarks/).
+On the 59 files where both keep quality, PdfNetStack's output is 7% smaller than qpdf's. Signed
+files are kept as they are, by design. Method and how to run it yourself on [Benchmarks](/benchmarks/).
 
 ### Private corpus
 

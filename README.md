@@ -14,6 +14,27 @@ dependencies on .NET 8 and later.
 Documentation, guides and benchmarks: **[jadev-corp.com/pdfnetstack](https://www.jadev-corp.com/pdfnetstack/)**.
 Built and maintained by [JADEV](https://www.jadev-corp.com/en), software engineering.
 
+```bash
+dotnet add package PdfNetStack
+```
+
+```csharp
+using PdfNetStack;
+
+var result = await PdfOptimizer.OptimizeFileAsync("manual.pdf", "manual.optimized.pdf");
+Console.WriteLine($"{result.Disposition}: saved {result.SavingPercent:F1}%");
+```
+
+On 76 public PDFs, every output rendered and checked for what it kept ([how](#results)):
+
+| Tool | Saved | Outputs that keep quality |
+|---|---:|---:|
+| PdfNetStack, lossless (defaults) | 12.3% | 76 of 76 |
+| qpdf, lossless | 5.7% | 59 of 76 |
+| PdfNetStack, `Balanced` preset | 22.5% | 76 of 76 |
+| PdfNetStack, `Smallest` preset | 34.3% | 73 of 76 |
+| Ghostscript, `/ebook` | 21.8% | 18 of 76 |
+
 Two jobs come first.
 
 **Shrink PDFs on a server without breaking them.** The optimizer makes PDFs smaller without
@@ -23,8 +44,9 @@ recompresses streams, rewrites content streams compactly, adds PNG prediction to
 merges duplicate fonts, images and resources, including separately embedded subsets of one font.
 Then it reads its own output back and proves, object by object, that the document is the same as
 the one you gave it. If anything is off, you get your original bytes back. Forms, structure tags,
-bookmarks and attachments come through; signed and encrypted files are returned untouched; PDF/A-1
-files keep the classic layout their standard requires.
+bookmarks and attachments come through; signed files are returned untouched; encrypted files that
+open are optimized and encrypted again as they were; PDF/A-1 files keep the classic layout their
+standard requires.
 
 **Give PDFsharp users an MIT home.** PDFsharp and MigraDoc 6.5.0, published on 14 October 2026,
 carry the license AGPL-3.0-only; 6.2.4 and earlier stay MIT. PdfNetStack draws, edits, merges,
@@ -34,13 +56,6 @@ common calls, with before and after code.
 
 It also extracts text and images, converts HTML and CSS to PDF, signs to PAdES, writes PDF/A and
 makes scans searchable. See [Usage](#usage).
-
-```csharp
-using PdfNetStack;
-
-var result = await PdfOptimizer.OptimizeFileAsync("manual.pdf", "manual.optimized.pdf");
-Console.WriteLine($"{result.Disposition}: saved {result.SavingPercent:F1}%");
-```
 
 ## Purpose
 
@@ -107,8 +122,8 @@ PdfNetStack takes a narrower job and does it with proof:
   structure tags, metadata and attachments are carried over. Nothing is rasterized.
 - **Verified, not assumed.** Every rewrite is re-parsed and compared to the source, with stream
   content compared after decoding. A mismatch means the original is returned.
-- **Fail safe.** Encrypted, signed and damaged files are returned byte for byte. The output is
-  always a valid PDF: the verified rewrite or your input.
+- **Fail safe.** Signed and damaged files, and encrypted files that need a password you did not
+  give, are returned byte for byte. The output is the verified rewrite or your input.
 - **No native code, no processes.** One managed assembly for .NET 8 and .NET 10, trim and AOT
   compatible, same behaviour on Windows, Linux and macOS.
 - **MIT all the way down.** On .NET 8 and later the core package has no dependencies; on .NET
@@ -863,26 +878,25 @@ arXiv papers, government gazettes and test files from other PDF projects, listed
 runs PdfNetStack with the library defaults next to the other tools and scores every output on
 size, on rendering in PDFium and on what it kept: tags, form fields, outlines, attachments,
 signatures, usage rights and PDF/A conformance. CI runs it every week and for every release,
-with MuPDF too. Measured on 18 November 2026 with qpdf 12.4.2 and Ghostscript 10.05, on the 76
-files PDFium can open:
+with MuPDF too. Version 1.4.1, measured on 28 December 2026 with qpdf 12.4.2 and Ghostscript
+10.02.1, on the 76 files PDFium can open:
 
 | Tool | Saved | Outputs that keep quality |
 |---|---:|---:|
-| PdfNetStack, lossless (defaults) | 11.2% | 76 of 76 |
-| qpdf, lossless | 5.7% | 64 of 76 |
-| PdfNetStack, `Balanced` preset | 21.8% | 76 of 76 |
-| PdfNetStack, `Smallest` preset | 33.3% | 73 of 76 |
-| Ghostscript, `/ebook` | 32.1% | 23 of 76 |
+| PdfNetStack, lossless (defaults) | 12.3% | 76 of 76 |
+| qpdf, lossless | 5.7% | 59 of 76 |
+| PdfNetStack, `Balanced` preset | 22.5% | 76 of 76 |
+| PdfNetStack, `Smallest` preset | 34.3% | 73 of 76 |
+| Ghostscript, `/ebook` | 21.8% | 18 of 76 |
 
-qpdf's 12 outputs below the bar broke the signatures of 6 files and the usage rights of 2
-forms, wrote object streams into 3 PDF/A-1b files (PDF/A-1 is based on PDF 1.4, which has
-none) and lost the outline of a damaged file. On the 64 files where both keep quality,
-PdfNetStack's output is 8% smaller in total (154.1 MiB against 167.6 MiB). qpdf is smaller on
-18 of them: 15 that PdfNetStack keeps as they are by default (7 with incremental updates, 2
-encrypted, 1 that needed repair, 5 where the rewrite saved less than 1%) and 3 real gaps. With
-`AllowIncrementalUpdates` the 7 files go from 7.2 MiB to 5.5 MiB. Ghostscript's output falls
-below the bar on 53 files: changed text or page geometry, lost form fields, tags, annotations
-or signatures.
+qpdf's 17 outputs below the bar broke the signatures of 6 files and the usage rights of 2
+forms, left 8 files that no longer conform to the PDF/A part they declare (checked with veraPDF),
+and lost the outline of a damaged file. On the 59 files where both keep quality, PdfNetStack's
+output is 7% smaller in total (135.1 MiB against 145.6 MiB). qpdf is smaller on 11 of them, all
+files that PdfNetStack keeps as they are by default: 7 with incremental updates, 1 that needed
+repair and 3 where the rewrite saved less than 1%. With `AllowIncrementalUpdates` the 7 files go
+from 7.2 MiB to 4.9 MiB. Ghostscript's output falls below the bar on 58 files: changed text or
+page geometry, lost form fields, tags, annotations, signatures or PDF/A conformance.
 
 ### Private corpus
 
