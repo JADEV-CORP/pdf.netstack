@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using PdfSharp.Drawing;
 using PdfSharp.Drawing.Layout;
@@ -300,6 +301,27 @@ public sealed class PdfSharpCompatTests
         document.SecurityHandler.SetEncryption(asked);
         document.SecuritySettings.UserPassword = "secret";
         StringAssert.Contains(Encoding.UTF8.GetString(Save(document)), method);
+    }
+
+    /// <summary>As PDFsharp: the region of the machine decides, not the culture a web server sets per request.</summary>
+    [TestMethod]
+    public void NewPagesFollowTheRegionNotTheCulture()
+    {
+        double expected = RegionInfo.CurrentRegion.IsMetric ? 595 : 612;
+        CultureInfo before = CultureInfo.CurrentCulture;
+        try
+        {
+            foreach (string name in new[] { "en-US", "fr-FR" })
+            {
+                try { CultureInfo.CurrentCulture = new CultureInfo(name); }
+                catch (CultureNotFoundException) { continue; } // invariant globalization has no others
+                Assert.AreEqual(expected, new PdfDocument().AddPage().Width.Point, name);
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 
     /// <summary>The form PDFsharp 6.2.4 writes: color, style and a destination that keeps the reader's zoom.</summary>
