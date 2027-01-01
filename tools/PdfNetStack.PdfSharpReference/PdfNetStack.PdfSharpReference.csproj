@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <!-- MIT. The last MIT version: 6.5.0 and later are AGPL-3.0, so this one stays pinned. -->
-    <PackageReference Include="PDFsharp" Version="[6.2.4]" />
+    <PackageReference Include="PDFsharp" Version="[6.5.1]" />
     <!-- PDFsharp 6.2.4 asks for 8.0.1, which has known vulnerabilities. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
   </ItemGroup>
