@@ -16,17 +16,17 @@
     "licenses": "node scripts/check-licenses.mjs"
   },
   "dependencies": {
-    "@astrojs/markdown-remark": "7.3.10",
-    "@astrojs/mdx": "8.1.6",
-    "@astrojs/starlight": "0.43.2",
-    "astro": "7.4.14",
+    "@astrojs/markdown-remark": "7.4.0",
+    "@astrojs/mdx": "8.2.1",
+    "@astrojs/starlight": "0.43.4",
+    "astro": "7.5.5",
     "astro-og-canvas": "0.13.3",
-    "starlight-links-validator": "0.27.1",
+    "starlight-links-validator": "0.27.2",
     "unist-util-visit": "5.2.0"
   },
   "devDependencies": {
-    "@fontsource/inter": "5.3.1",
-    "@fontsource/noto-sans-arabic": "5.3.1"
+    "@fontsource/inter": "6.0.1",
+    "@fontsource/noto-sans-arabic": "6.0.0"
   },
   "overrides": {
     "css-what": "8.1.0",

@@ -21,8 +21,8 @@ export const { getStaticPaths, GET } = await OGImageRoute({
       description: { families: ['Inter'], size: 30, lineHeight: 1.4, color: [191, 219, 254] },
     },
     fonts: [
-      './node_modules/@fontsource/inter/files/inter-latin-400-normal.woff',
-      './node_modules/@fontsource/inter/files/inter-latin-700-normal.woff',
+      './node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2',
+      './node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2',
     ],
   }),
 });
