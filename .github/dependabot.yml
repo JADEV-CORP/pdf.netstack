@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      # CodeQL fails when its steps run different versions.
+      codeql:
+        patterns: ['github/codeql-action/*']
 
   - package-ecosystem: nuget
     directory: /
@@ -15,6 +19,14 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: System.Text.Json
         update-types: [version-update:semver-major]
+      - dependency-name: System.Security.Cryptography.Pkcs
+        update-types: [version-update:semver-major]
+      # Same for the tests. The hosting package asks for the lowest version it works with, so
+      # that hosts on .NET 8 keep their own.
+      - dependency-name: Microsoft.Extensions.*
+        update-types: [version-update:semver-major]
+      # 6.5.0 and later are AGPL-3.0. 6.2.4 is the last MIT version.
+      - dependency-name: PDFsharp
 
   # The documentation site in website/. Build time tools only; nothing of them ships in a package.
   - package-ecosystem: npm
